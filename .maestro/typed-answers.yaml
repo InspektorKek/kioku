@@ -23,17 +23,11 @@ appId: app.sveti.kioku
 - tapOn:
     id: study.typed
 - inputText: nihon
-# While the keyboard still moves, the tap lands on one of its keys.
-- waitForAnimationToEnd:
-    timeout: 3000
-# The simulator hides the keyboard after automatic input; a person taps Check with it open.
-- tapOn:
-    id: study.typed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: typing
-- tapOn:
-    id: study.showAnswer
+# Return checks the answer; a tap could hit a key while the keyboard moves.
+- pressKey: Enter
 - extendedWaitUntil:
     visible:
       id: study.verdict
