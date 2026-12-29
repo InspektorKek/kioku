@@ -10,14 +10,14 @@ const partSigns = () =>
  * The sign that a card of a course shows for the first time, so its lesson lets you write it. Nothing for the
  * second card of a note, for words, and for a kanji that was a part before. Note types differ by their first field.
  */
-export function newSignOf({ notetype, fields: [sign], ord }: { notetype: { fields: string[] }; fields: string[]; ord: number }): string | undefined {
+export function newSignOf({ notetype, fields: [sign], ord }: { notetype: { name?: string; fields: string[] }; fields: string[]; ord: number }): string | undefined {
   if (ord !== 0 || [...sign].length !== 1) return undefined;
   switch (notetype.fields[0]) {
     case 'Kana':
     case 'Sign':
       return sign;
     case 'Kanji':
-      return partSigns().has(sign) ? undefined : sign;
+      return notetype.name === 'Kioku WaniKani Kanji' || partSigns().has(sign) ? undefined : sign;
   }
   return undefined;
 }

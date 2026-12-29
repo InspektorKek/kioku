@@ -1,11 +1,12 @@
 import { kanaCourse } from '@/courses/kana';
 import { kanjiCourse } from '@/courses/kanji';
+import { wanikaniCourse } from '@/courses/wanikani';
 import type { CourseContent } from '@/courses/course';
 import type { CourseId } from '@/domain/courses';
 import { useServices } from '@/services';
 import { useSingleFlight } from '@/ui/useSingleFlight';
 
-const CONTENT: Record<CourseId, () => CourseContent> = { kana: kanaCourse, kanji: kanjiCourse };
+const CONTENT: Record<CourseId, () => CourseContent> = { kana: kanaCourse, kanji: kanjiCourse, wanikani: wanikaniCourse };
 
 export function useAddCourse(onAdded: (deckId: number) => void) {
   const { courses } = useServices();

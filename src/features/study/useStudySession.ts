@@ -74,7 +74,7 @@ function speechOf(card: StudyCard, { front, back }: RenderedCard, withVoice: boo
 }
 
 /** The card that teaches what a kanji of the course means. */
-const teachesKanji = (card: StudyCard) => card.isCourse && card.notetype.fields[0] === 'Kanji' && card.ord === 0;
+const teachesKanji = (card: StudyCard) => card.isCourse && card.notetype.name === 'Kioku Kanji' && card.ord === 0;
 
 /** Without a `drawing` a kanji has its picture of emoji. */
 function render(card: StudyCard, drawing: string | null): RenderedCard {
@@ -84,7 +84,7 @@ function render(card: StudyCard, drawing: string | null): RenderedCard {
   const [sign, meaning] = card.fields;
   const [kind] = card.notetype.fields;
   // The second card of a kanji asks for its reading, which has a story of its own.
-  if ((kind === 'Sign' || kind === 'Kanji') && card.ord === 0) {
+  if (card.notetype.name.startsWith('Kioku Kanji') && (kind === 'Sign' || kind === 'Kanji') && card.ord === 0) {
     const picture = kanjiPicture(kind, sign);
     return picture ? { ...rendered, back: { ...rendered.back, html: withKanjiPicture(rendered.back.html, picture, meaning) } } : rendered;
   }

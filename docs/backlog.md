@@ -16,3 +16,4 @@ Known limits:
 - Native recordings cover 387 of the 423 words of the kanji course. The other words, lone kanji readings and kana use the voice of iOS.
 - Kanji drawings load from sonnakanji.com when a card opens (no copies in the app: their licence is unclear). If the site changes its addresses, cards fall back to emoji.
 - The kanji course covers N5 and N4 (247 kanji). Its texts were written for this app.
+- The WaniKani course covers all 60 levels from [wanikani-data](https://github.com/naqerl/wanikani-data): 503 radicals, 2,098 kanji, 7,060 vocabulary and 60 kana vocabulary. Its texts and mnemonics come from WaniKani (Tofugu), not from this app. The 18 radicals without a character use their dataset drawing inline; mnemonic images and collocations are not used; a word shows its first two example sentences.
