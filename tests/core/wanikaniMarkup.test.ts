@@ -94,6 +94,54 @@ describe('an svg of the dataset as a drawing of a card', () => {
     expect(out).toContain('style="clip-path:URL(#wk4-x)"');
   });
 
+  it('renames a spaced or quoted url reference the same way it checks it', () => {
+    const raw =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+      '<defs><clipPath id="x"><path d="M0 0"/></clipPath></defs>' +
+      `<path fill="url( '#x' )" style="clip-path: url( #x )" d="M0 0"/>` +
+      `<path fill='url("#x")' style='mask: url( "#x" )' d="M0 0"/>` +
+      '</svg>';
+    const out = inlineSvg(raw, 'A drawing', 4);
+    expect(out).toContain(`fill="url( '#wk4-x' )"`);
+    expect(out).toContain('style="clip-path: url( #wk4-x )"');
+    expect(out).toContain(`fill='url("#wk4-x")'`);
+    expect(out).toContain(`style='mask: url( "#wk4-x" )'`);
+    // A url() to an id the drawing does not define is refused, in an attribute or in its style.
+    for (const body of ['<path fill="url(#card)" d="M0 0"/>', '<style>.a{clip-path:url(#card)}</style>']) {
+      expect(() => inlineSvg(svg(body), 'A drawing', 1)).toThrow(/A drawing \(1\)/);
+    }
+  });
+
+  it('rejects leading-hyphen selector names and nested rules that bypass the selector check', () => {
+    const bad = [
+      '#-x{display:none}',
+      '.-x{fill:red}',
+      '.a.-b{fill:red}',
+      '.a{ #card{display:none} }',
+      '.a{ *{display:none} }',
+      '.a{ :root{display:none} }',
+      '.a{ [id=card]{display:none} }',
+      '@media screen { .a{ #card{display:none} } }',
+    ];
+    for (const css of bad) expect(() => inlineSvg(svg(`<style>${css}</style>`), 'A drawing', 1)).toThrow(/A drawing \(1\)/);
+    // An underscore name and a plain rule still pass.
+    expect(inlineSvg(svg('<style>#_x{fill:red}</style>'), 'A drawing', 2)).toContain('#wk2-_x{fill:red}');
+  });
+
+  it('rejects CSS image functions and quoted remote addresses', () => {
+    const bad = [
+      `<path style="mask-image:image-set('https://evil.example/x.png' 1x)" d="M0 0"/>`,
+      `<path style="mask-image:-webkit-image-set('https://evil.example/x.png' 1x)" d="M0 0"/>`,
+      '<style>.a{background-image:image-set("https://evil.example/x.png" 1x)}</style>',
+      '<style>.a{background-image:-webkit-image-set("https://evil.example/x.png" 1x)}</style>',
+      `<style>.a{background-image:image-set('x.png' 1x)}</style>`,
+      '<path style="-webkit-mask-image:-webkit-image-set(\'x.png\' 1x)" d="M0 0"/>',
+      '<style>.a{content:"https://evil.example/x"}</style>',
+      '<style>.a{background-image:url("//evil.example/x.png")}</style>',
+    ];
+    for (const body of bad) expect(() => inlineSvg(svg(body), 'A drawing', 1)).toThrow(/A drawing \(1\)/);
+  });
+
   it('scopes only selectors: colours, strings, url(...) and id names stay as they are', () => {
     const raw = svg(
       '<defs><clipPath id="x"><path d="M0 0"/></clipPath></defs>' +

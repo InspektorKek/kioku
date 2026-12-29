@@ -21,18 +21,39 @@ const OUT = resolve(process.argv[3] ?? join(ROOT, 'assets', 'wanikani'));
 /** The commit of the dataset the assets were built from, so the same data can be rebuilt. */
 function datasetRevision() {
   const given = process.argv[4]?.trim();
-  if (given) {
-    if (!/^[0-9a-f]{7,40}$/i.test(given)) throw new Error(`Dataset commit ${given} is not a commit hash`);
-    return given;
-  }
-  try {
-    return execFileSync('git', ['-C', DATASET, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-  } catch {
-    throw new Error(
+  const notCheckout = () =>
+    new Error(
       `Cannot read the commit of the dataset at ${DATASET}: it is not a git checkout. ` +
         'Pass the commit as the third argument: node scripts/build-wanikani.mjs [dataset folder] [output folder] <commit>',
     );
+  const git = (args, error) => {
+    try {
+      return execFileSync('git', ['-C', DATASET, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    } catch {
+      throw error;
+    }
+  };
+  let top = '';
+  try {
+    top = git(['rev-parse', '--show-toplevel'], notCheckout());
+  } catch {
+    top = '';
   }
+  // An enclosing repository is not the dataset: a folder inside another checkout must not borrow its HEAD.
+  const checkout = top !== '' && resolve(top) === DATASET;
+  if (given) {
+    if (!/^[0-9a-f]{7,40}$/i.test(given)) throw new Error(`Dataset commit ${given} is not a commit hash`);
+    if (checkout) {
+      return git(
+        ['rev-parse', '--verify', `${given}^{commit}`],
+        new Error(`Dataset commit ${given} does not resolve in the dataset at ${DATASET}`),
+      );
+    }
+    if (top !== '') throw notCheckout();
+    return given;
+  }
+  if (!checkout) throw notCheckout();
+  return git(['rev-parse', 'HEAD'], notCheckout());
 }
 /** The files this script owns in OUT. Anything else there is left alone. */
 const OWNED = /^(?:level-\d+\.json|levels\.ts|levels\.data|mnemonics\.data)$/;

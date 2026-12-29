@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -461,6 +461,46 @@ maybeIt('generates the same files from the dataset every time, and leaves no sta
     expect(wanikaniCourse(readFileSync(join(out, 'levels.data'), 'utf8')).collection.notes).toHaveLength(9721);
     expect(levelsText).toContain('Do not edit.');
     expect(JSON.parse(levelsText).note).toContain('Do not edit.');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}, 120_000);
+
+maybeIt('refuses a dataset commit that does not resolve and a folder that is not its git checkout', () => {
+  const script = join(ROOT, 'scripts/build-wanikani.mjs');
+  const out = mkdtempSync(join(tmpdir(), 'kioku-wanikani-'));
+  const run = (folder: string, commit?: string) => {
+    try {
+      execFileSync(process.execPath, [script, folder, out, ...(commit ? [commit] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
+      return '';
+    } catch (error) {
+      return String((error as { stderr?: Buffer | string }).stderr ?? '');
+    }
+  };
+  /** A folder with the dataset files but no git checkout of its own. */
+  const copyOfData = (parent: string) => {
+    const folder = mkdtempSync(join(parent, 'kioku-wanikani-'));
+    symlinkSync(join(dataset, 'data'), join(folder, 'data'));
+    symlinkSync(join(dataset, 'assets'), join(folder, 'assets'));
+    return folder;
+  };
+  try {
+    // A well-formed hash that is not in the dataset's history is refused.
+    expect(run(dataset, '0000000000000000000000000000000000000000')).toMatch(/does not resolve/);
+    expect(run(dataset, 'notasha')).toMatch(/not a commit hash/);
+    // Inside another repository the folder must not borrow its HEAD; outside any repository it is no checkout either.
+    const inside = copyOfData(ROOT);
+    try {
+      expect(run(inside)).toMatch(/not a git checkout/);
+    } finally {
+      rmSync(inside, { recursive: true, force: true });
+    }
+    const outside = copyOfData(tmpdir());
+    try {
+      expect(run(outside)).toMatch(/not a git checkout/);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

@@ -73,7 +73,7 @@ const UNSAFE = [/<script/i, /<foreignObject/i, /<a[\s/>]/i, /\son[a-z]+\s*=/i, /
 const fail = (what, key, reason) => new Error(`${what} (${key}) has ${reason}`);
 
 /** Every attribute must be one of the allowlist, quoted, with no character reference and only local url(#id)s. */
-function checkAttributes(text, what, key) {
+function checkAttributes(text, what, key, ids) {
   const trimmed = text.trimEnd();
   const selfClosing = trimmed.endsWith('/');
   const body = selfClosing ? trimmed.slice(0, -1) : trimmed;
@@ -97,34 +97,36 @@ function checkAttributes(text, what, key) {
     // A backslash is a CSS escape and /* a CSS comment: either can hide a url() from every check.
     if (value.includes('\\')) throw fail(what, key, `an escape in ${name}`);
     if (value.includes('/*')) throw fail(what, key, `a comment in ${name}`);
-    if (name === 'style') checkCss(value, what, key);
-    checkUrls(value, what, key);
+    if (name === 'style') checkCss(value, what, key, ids);
+    checkUrls(value, what, key, ids);
     at = attribute.lastIndex;
   }
 }
 
 /** A url() in a drawing names a clip of the drawing itself, never another document or a script. CSS reads url() in any case. */
-function checkUrls(text, what, key) {
+function checkUrls(text, what, key, ids) {
+  if (/image-set\s*\(/i.test(text)) throw fail(what, key, 'an image-set() in its style');
   for (const url of text.matchAll(/url\(\s*(['"]?)([^)]*?)\1\s*\)/gi)) {
-    if (!/^#[A-Za-z_][\w-]*$/.test(url[2])) throw fail(what, key, `url(${url[2]})`);
+    if (!/^#[A-Za-z_][\w-]*$/.test(url[2]) || !ids.has(url[2].slice(1))) throw fail(what, key, `url(${url[2]})`);
   }
 }
 
 /** A style element or attribute must not import, escape, comment out, or load anything from outside. */
-function checkCss(css, what, key) {
+function checkCss(css, what, key, ids) {
   if (/[<&\\]/.test(css)) throw fail(what, key, 'markup or escapes in its style');
   if (css.includes('/*')) throw fail(what, key, 'a comment in its style');
-  checkUrls(css, what, key);
+  if (/["']\s*(?:https?:|\/\/)/i.test(css)) throw fail(what, key, 'a remote address in its style');
+  checkUrls(css, what, key, ids);
 }
 
 /** Refuses any tag or attribute outside the allowlist, and any text or markup left between tags. */
-function checkSvg(svg, what, key) {
+function checkSvg(svg, what, key, ids) {
   for (const unsafe of UNSAFE) {
     if (unsafe.test(svg)) throw fail(what, key, unsafe.source);
   }
   const masked = svg.replace(/(<style\b)((?:"[^"]*"|'[^']*'|[^>"'])*)(>)([\s\S]*?)(<\/style>)/gi, (whole, open, attrs, gt, css, close) => {
-    checkAttributes(attrs, what, key);
-    checkCss(css, what, key);
+    checkAttributes(attrs, what, key, ids);
+    checkCss(css, what, key, ids);
     return `${open}${attrs}${gt}${close}`;
   });
   const tag = /<(\/?)([A-Za-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
@@ -138,7 +140,7 @@ function checkSvg(svg, what, key) {
     if (closing) {
       if (attrs.trim() !== '') throw fail(what, key, 'attributes on a closing tag');
     } else {
-      checkAttributes(attrs, what, key);
+      checkAttributes(attrs, what, key, ids);
     }
   }
   rest += masked.slice(last);
@@ -148,7 +150,7 @@ function checkSvg(svg, what, key) {
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A compound selector of a drawing: one or more ids or classes, no tag, universal, attribute or pseudo selector. */
-const COMPOUND = /^(?:[.#][A-Za-z_-][\w-]*)+$/;
+const COMPOUND = /^(?:[.#][A-Za-z_][\w-]*)+$/;
 /** A selector of a drawing may only name ids and classes joined by combinators. */
 function checkSelector(selector, what, key) {
   for (const part of selector.split(',')) {
@@ -214,6 +216,7 @@ function scopeCss(css, prefix, what, key) {
         // A keyframes body has no selectors; @media holds rules that do.
         out += renameValue(prelude) + '{' + (/^@keyframes\b/.test(trimmed) ? body : rename(body)) + '}';
       } else {
+        if (body.includes('{')) throw fail(what, key, 'nested rules in its style');
         out += renameSelector(prelude) + '{' + renameValue(body) + '}';
       }
       at = end + 1;
@@ -233,13 +236,15 @@ export function inlineSvg(raw, what, key) {
     .replace(/var\(--color-text,\s*[^)]+\)/g, 'currentColor')
     .trim();
   if (!/^<svg[\s>](?:(?!<\/svg>)[\s\S])*<\/svg>$/.test(svg)) throw new Error(`${what} (${key}) is not one svg`);
-  checkSvg(svg, what, key);
-  const prefix = `wk${key}-`;
   const ids = new Set([...svg.matchAll(/\bid=(["'])([^"']+)\1/g)].map((match) => match[2]));
+  checkSvg(svg, what, key, ids);
+  const prefix = `wk${key}-`;
   let out = svg
     .replace(/\b(id|class)=(["'])([^"']*)\2/g, (whole, name, quote, value) => `${name}=${quote}${value.split(/\s+/).map((token) => (token ? prefix + token : token)).join(' ')}${quote}`)
     .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, open, css, close) => open + scopeCss(css, prefix, what, key) + close);
   // A drawing refers to its own ids only in url(#…) and in href="#…"; the dataset has none, but a change there must keep working.
-  out = out.replace(/(url\(["']?#|href="#|xlink:href="#)([A-Za-z_][\w-]*)/gi, (whole, lead, name) => (ids.has(name) ? `${lead}${prefix}${name}` : whole));
+  out = out.replace(/(url\(\s*['"]?#|(?:xlink:)?href="#)([A-Za-z_][\w-]*)/gi, (whole, lead, name) =>
+    ids.has(name) ? `${lead}${prefix}${name}` : whole,
+  );
   return out;
 }
