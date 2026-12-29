@@ -8,7 +8,8 @@ import { wordSound } from '@/data/wordSounds';
 import { kanaPicture } from '@/data/kanaPictures';
 import { writableSigns } from '@/data/strokes';
 import { withKanaPicture } from '@/courses/kanaPictures';
-import { kanjiPicture, withDrawing, withKanjiPicture } from '@/courses/kanjiPictures';
+import { cardKanjiPicture, showsDrawing, withDrawing, withKanjiPicture } from '@/courses/kanjiPictures';
+import { mnemonicKey, showsMnemonic, withMnemonic, type WanikaniMnemonic } from '@/courses/wanikani';
 import { newSignOf } from '@/courses/newSign';
 import type { PracticeKind, StudyCard } from '@/data/studyRepository';
 import { dueToday, findDeck } from '@/domain/deckTree';
@@ -73,21 +74,19 @@ function speechOf(card: StudyCard, { front, back }: RenderedCard, withVoice: boo
   return { text: withVoice && !isDecided ? spokenText(card.notetype, card.fields) : '' };
 }
 
-/** The card that teaches what a kanji of the course means. */
-const teachesKanji = (card: StudyCard) => card.isCourse && card.notetype.fields[0] === 'Kanji' && card.ord === 0;
-
-/** Without a `drawing` a kanji has its picture of emoji. */
-function render(card: StudyCard, drawing: string | null): RenderedCard {
+/**
+ * Without a `drawing` a kanji of the kanji course has its picture of emoji; the WaniKani course brings its own
+ * illustrations: the drawing of a kanji from sonnakanji.com, the illustration of a radical from the app itself.
+ */
+function render(card: StudyCard, drawing: string | null, mnemonic: WanikaniMnemonic | null): RenderedCard {
   const rendered = renderCard(card.notetype, card.fields, card.ord, { tags: card.tags, deck: card.deck, notetype: card.notetype.name });
   if (!card.isCourse) return rendered;
+  if (mnemonic) return { ...rendered, back: { ...rendered.back, html: withMnemonic(rendered.back.html, mnemonic) } };
   if (drawing) return { ...rendered, back: { ...rendered.back, html: withDrawing(rendered.back.html, drawing) } };
   const [sign, meaning] = card.fields;
-  const [kind] = card.notetype.fields;
-  // The second card of a kanji asks for its reading, which has a story of its own.
-  if ((kind === 'Sign' || kind === 'Kanji') && card.ord === 0) {
-    const picture = kanjiPicture(kind, sign);
-    return picture ? { ...rendered, back: { ...rendered.back, html: withKanjiPicture(rendered.back.html, picture, meaning) } } : rendered;
-  }
+  // Only the kanji course has emoji pictures: a WaniKani card shows WaniKani's own illustration, if it has one.
+  const picture = cardKanjiPicture(card.notetype, card.fields, card.ord);
+  if (picture) return { ...rendered, back: { ...rendered.back, html: withKanjiPicture(rendered.back.html, picture, meaning) } };
   if (!isKanaLesson(card)) return rendered;
   return { ...rendered, back: { ...rendered.back, html: withKanaPicture(rendered.back.html, sign, kanaPicture(sign)) } };
 }
@@ -113,7 +112,7 @@ interface Undo {
 }
 
 export function useStudySession(deckId: number, { beyondLimit, practice }: Options) {
-  const { decks, study, settings, drawings } = useServices();
+  const { decks, study, settings, drawings, courseData } = useServices();
   const [session, setSession] = useState<Session>();
   const [revealed, setRevealed] = useState(false);
   const [step, setStep] = useState<LessonStep>('meet');
@@ -150,7 +149,10 @@ export function useStudySession(deckId: number, { beyondLimit, practice }: Optio
         return null;
       };
       const card = await next();
-      const rendered = card && render(card, teachesKanji(card) ? await drawings.of(card.fields[0]) : null);
+      // The drawing of a kanji may take a moment; the illustration of a radical is part of the app.
+      const drawing = card && showsDrawing(card) ? await drawings.of(card.fields[0]) : null;
+      const mnemonic = card && showsMnemonic(card) ? await courseData.mnemonicOf(mnemonicKey(card)).catch(() => null) : null;
+      const rendered = card && render(card, drawing, mnemonic ?? null);
       const scheduler = createScheduler(options.desiredRetention);
       // A deck that has a field to type asks for it whatever the setting says, as Anki does.
       const accepted =
@@ -187,7 +189,7 @@ export function useStudySession(deckId: number, { beyondLimit, practice }: Optio
       setStep('meet');
       steppedAt.current = Date.now();
     },
-    [decks, study, settings, drawings, deckId, beyondLimit, practice],
+    [decks, study, settings, drawings, courseData, deckId, beyondLimit, practice],
   );
 
   useEffect(() => {

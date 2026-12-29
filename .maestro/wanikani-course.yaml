@@ -1,0 +1,76 @@
+# Add the WaniKani course and go through the lesson of its first radical, 一.
+# Its illustration is WaniKani's own, added to the card from the bundled drawings when it is shown.
+# A radical is recognition only: the lesson asks for the meaning and never asks for writing the sign.
+# Level 1 has 25 radicals and 18 kanji; radical 大 is its 17th subject and kanji 大 its 39th, so the
+# kanji writing step sits behind 38 lessons and the limit of 10 new cards a day: out of reach here.
+# (The unit test covers newSignOf for every WaniKani kanji; the other writing flows cover the writing UI.)
+# Not run on a simulator yet: the WebView text assertions (the story text, and the aria-label of the
+# illustration) are unverified.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.course.wanikani
+# The course data is an asset of the app: 8.5 MB of text and 9,721 notes (18,879 cards) to install.
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-course
+- tapOn:
+    id: deck.study
+- extendedWaitUntil:
+    visible: '一'
+    timeout: 20000 # The first web page after a clean install waits for WebKit to start.
+- waitForAnimationToEnd:
+    timeout: 2000
+# The illustration of the radical and the text that says what it shows.
+- assertVisible: 'The surface of the ground.*'
+- takeScreenshot: 2-lesson
+- tapOn:
+    id: study.gotIt
+- extendedWaitUntil:
+    visible:
+      id: study.typed
+    timeout: 5000
+- assertNotVisible:
+    id: writing.skip
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: study.typed
+- inputText: ground
+# Return checks the answer; a tap could hit a key while the keyboard moves.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Correct: ground'
+    timeout: 5000
+- assertVisible:
+    id: study.stage
+    text: 'Apprentice, returns in .*'
+- takeScreenshot: 3-answer
+- tapOn:
+    id: study.next
+- extendedWaitUntil:
+    visible:
+      id: study.gotIt
+    timeout: 10000
+- tapOn:
+    id: study.close
+- extendedWaitUntil:
+    visible:
+      id: deck.stage.Apprentice
+    timeout: 5000
+- assertVisible:
+    id: deck.stage.Apprentice
+    text: '.*1'
+- takeScreenshot: 4-progress
+- tapOn:
+    id: tabs.stats
+- extendedWaitUntil:
+    visible:
+      id: stats.course.WaniKani
+    timeout: 5000
+- takeScreenshot: 5-stats

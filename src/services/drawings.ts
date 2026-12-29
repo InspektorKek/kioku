@@ -15,14 +15,34 @@ export interface DrawingCache {
 const BREAK = 60_000;
 /** How long a card waits for its drawing. A slower one is there the next time. */
 const PATIENCE = 2500;
+/** A drawing that is not there is not asked for again for this long: many kanji of the WaniKani course have none. */
+const MISS = 10 * 60_000;
+const MISSES = 1000;
+/** Only a picture that the site says does not exist (HTTP 404) is remembered; offline and slow are tried again. */
+const isMissing = (error: unknown) => /\b404\b/.test(String((error as { message?: string } | null)?.message ?? error));
 
 export function createDrawings(cache: DrawingCache, patience = PATIENCE) {
   const running = new Map<string, Promise<string | null>>();
+  /** Signs whose download failed, until when. */
+  const missing = new Map<string, number>();
   let slowUntil = 0;
 
   const load = async (sign: string): Promise<string | null> => {
     const name = fileOf(sign);
-    await cache.download(drawingUrl(sign), name);
+    try {
+      await cache.download(drawingUrl(sign), name);
+    } catch (error) {
+      if (isMissing(error)) {
+        // Evict the oldest sign only; clearing all would forget the other missing drawings too.
+        if (missing.size >= MISSES) {
+          const oldest = missing.keys().next().value;
+          if (oldest !== undefined) missing.delete(oldest);
+        }
+        missing.set(sign, Date.now() + MISS);
+      }
+      throw error;
+    }
+    missing.delete(sign);
     return cache.read(name);
   };
 
@@ -31,6 +51,7 @@ export function createDrawings(cache: DrawingCache, patience = PATIENCE) {
     async of(sign: string): Promise<string | null> {
       const saved = await cache.read(fileOf(sign)).catch(() => null);
       if (saved) return asAddress(saved);
+      if ((missing.get(sign) ?? 0) > Date.now()) return null;
       let picture = running.get(sign);
       if (!picture) {
         picture = load(sign).catch(() => null).finally(() => running.delete(sign));

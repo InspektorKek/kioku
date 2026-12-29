@@ -15,5 +15,6 @@ interface Card {
 export function courseSpeech({ notetype, fields, ord }: Card): string {
   if (notetype.fields[0] === 'Kana') return sayable(fields[0]);
   const asked = notetype.templates.find((template) => template.ord === ord)?.name;
-  return asked === 'Reading' ? sayable(fields[notetype.fields.indexOf('Reading')] ?? '') : '';
+  const reading = (fields[notetype.fields.indexOf('Reading')] ?? '').split('; ')[0] ?? '';
+  return asked === 'Reading' ? sayable(reading) : '';
 }

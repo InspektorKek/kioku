@@ -15,6 +15,7 @@ import { createSyncStateRepository } from '@/data/syncStateRepository';
 import { deckDownloads } from './deckDownloads';
 import { createDrawings } from './drawings';
 import { createBackup } from './expoBackup';
+import { expoCourseData } from './expoCourseData';
 import { createCloud, hasCloud } from './expoCloud';
 import { expoDrawingCache } from './expoDrawings';
 import { expoNotifier } from './expoNotifier';
@@ -40,6 +41,7 @@ function createServices(db: Database) {
     media: expoMediaStore,
     photos: expoPhotos,
     drawings: createDrawings(expoDrawingCache),
+    courseData: expoCourseData,
     downloads: deckDownloads,
     temporary: temporaryFiles,
     reminders: createReminders({ decks, stats, settings, notifier: expoNotifier }),
