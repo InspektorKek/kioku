@@ -9,6 +9,7 @@ import { kanaPicture } from '@/data/kanaPictures';
 import { writableSigns } from '@/data/strokes';
 import { withKanaPicture } from '@/courses/kanaPictures';
 import { cardKanjiPicture, showsDrawing, withDrawing, withKanjiPicture } from '@/courses/kanjiPictures';
+import { mnemonicKey, showsMnemonic, withMnemonic, type WanikaniMnemonic } from '@/courses/wanikani';
 import { newSignOf } from '@/courses/newSign';
 import type { PracticeKind, StudyCard } from '@/data/studyRepository';
 import { dueToday, findDeck } from '@/domain/deckTree';
@@ -17,6 +18,7 @@ import { endOfStudyDay } from '@/domain/studyDay';
 import { CardState, Rating } from '@/domain/types';
 import { ratingFor, type WritingScore } from '@/domain/writingScore';
 import { useServices } from '@/services';
+import { mnemonicOf } from '@/services/courseData';
 import { useSingleFlight } from '@/ui/useSingleFlight';
 
 type Preview = ReturnType<ReturnType<typeof createScheduler>['preview']>;
@@ -73,10 +75,14 @@ function speechOf(card: StudyCard, { front, back }: RenderedCard, withVoice: boo
   return { text: withVoice && !isDecided ? spokenText(card.notetype, card.fields) : '' };
 }
 
-/** Without a `drawing` a kanji of the kanji course has its picture of emoji; the WaniKani course brings its own illustrations. */
-function render(card: StudyCard, drawing: string | null): RenderedCard {
+/**
+ * Without a `drawing` a kanji of the kanji course has its picture of emoji; the WaniKani course brings its own
+ * illustrations: the drawing of a kanji from sonnakanji.com, the illustration of a radical from the app itself.
+ */
+function render(card: StudyCard, drawing: string | null, mnemonic: WanikaniMnemonic | null): RenderedCard {
   const rendered = renderCard(card.notetype, card.fields, card.ord, { tags: card.tags, deck: card.deck, notetype: card.notetype.name });
   if (!card.isCourse) return rendered;
+  if (mnemonic) return { ...rendered, back: { ...rendered.back, html: withMnemonic(rendered.back.html, mnemonic) } };
   if (drawing) return { ...rendered, back: { ...rendered.back, html: withDrawing(rendered.back.html, drawing) } };
   const [sign, meaning] = card.fields;
   // Only the kanji course has emoji pictures: a WaniKani card shows WaniKani's own illustration, if it has one.
@@ -144,7 +150,10 @@ export function useStudySession(deckId: number, { beyondLimit, practice }: Optio
         return null;
       };
       const card = await next();
-      const rendered = card && render(card, showsDrawing(card) ? await drawings.of(card.fields[0]) : null);
+      // The drawing of a kanji may take a moment; the illustration of a radical is part of the app.
+      const drawing = card && showsDrawing(card) ? await drawings.of(card.fields[0]) : null;
+      const mnemonic = card && showsMnemonic(card) ? await mnemonicOf(mnemonicKey(card)).catch(() => null) : null;
+      const rendered = card && render(card, drawing, mnemonic ?? null);
       const scheduler = createScheduler(options.desiredRetention);
       // A deck that has a field to type asks for it whatever the setting says, as Anki does.
       const accepted =

@@ -25,14 +25,14 @@ export function acceptedAnswers(notetype: Notetype, values: readonly string[], o
   // The deck's author named the field to type.
   const typed = TYPED_FIELD.exec(front)?.[1].trim();
   const shown = new Set([...front.matchAll(/\{\{(?![#^/])(?:[^{}]*:)?([^{}:]+)\}\}/g)].map((match) => match[1].trim()));
-  const question = new Set([...shown].flatMap((name) => split(values[notetype.fields.indexOf(name)] ?? '')));
+  const question = new Set([...shown].flatMap((name) => splitAnswers(values[notetype.fields.indexOf(name)] ?? '')));
   const answers = notetype.fields.flatMap((name, i) => {
     if (typed ? name !== typed : NOT_AN_ANSWER.test(name)) return [];
     const value = values[i] ?? '';
     const reading = readingsOnly(value);
     // The question shows the word, so only its reading is an answer.
-    if (shown.has(name) && name !== typed) return reading === value ? [] : split(reading);
-    return [writtenOnly(value), reading].flatMap(split);
+    if (shown.has(name) && name !== typed) return reading === value ? [] : splitAnswers(reading);
+    return [writtenOnly(value), reading].flatMap(splitAnswers);
   });
   // A deck often repeats the word of the question in another field.
   return unique(typed ? answers : answers.filter((answer) => !question.has(answer)));
@@ -92,7 +92,8 @@ export function japaneseWord(values: readonly string[]): string {
   return values.map((value) => plainText(writtenOnly(value))).find((text) => JAPANESE.test(text)) ?? '';
 }
 
-function split(value: string): string[] {
+/** The alternatives of an answer field, as the app reads them: split by comma, slash and semicolon, without notes in brackets. */
+export function splitAnswers(value: string): string[] {
   return plainText(value.replace(/<br\s*\/?>|<\/?(div|p|li)[^>]*>/gi, ';'))
     .replace(/\([^)]*\)|（[^）]*）/g, ' ')
     .split(/[,;/、；・]/)

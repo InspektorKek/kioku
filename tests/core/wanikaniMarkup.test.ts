@@ -1,0 +1,76 @@
+import { convert, inlineSvg } from '../../scripts/wanikaniMarkup.mjs';
+
+/** WaniKani's text and drawings as the course shows them, on fixtures: the dataset is not needed. */
+describe('WaniKani text as card HTML', () => {
+  it('turns its own markup into bold text and keeps the rest', () => {
+    expect(convert('<radical>x</radical>')).toBe('<b>x</b>');
+    expect(convert('<kanji>大</kanji> and <vocabulary>ground</vocabulary>')).toBe('<b>大</b> and <b>ground</b>');
+    expect(convert('<reading>pa</reading>, <em>not</em> <i>this</i> <ja>電波</ja>')).toBe('<b>pa</b>, <em>not</em> <i>this</i> <span lang="ja">電波</span>');
+    expect(convert('One line.\n\n\n\nA second paragraph.')).toBe('One line.\n\nA second paragraph.');
+  });
+
+  it('follows the typos of the dataset', () => {
+    expect(convert('<vocabuarly>x</vocabuarly><erading>y</erading>')).toBe('<b>x</b><b>y</b>');
+    // A closing tag with a stray bracket still closes its tag.
+    expect(convert('</reading<')).toBe('</b>');
+    expect(convert('</reading')).toBe('</b>');
+    expect(convert('a</vocabulary.')).toBe('a</b>.');
+  });
+
+  it('keeps the text of a link and drops its address', () => {
+    expect(convert('<a href="https://www.wanikani.com" target="_blank">t</a>')).toBe('t');
+  });
+
+  it('escapes anything that is not its own markup', () => {
+    expect(convert('<script>alert(1)</script>')).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(convert('<br>')).toBe('&lt;br&gt;');
+    expect(convert('1 < 2')).toBe('1 &lt; 2');
+  });
+
+  it('reads an entity of the dataset once, so that AT&amp;T shows as AT&T', () => {
+    expect(convert('AT&amp;T')).toBe('AT&amp;T');
+    expect(convert('everyone &gt; you')).toBe('everyone &gt; you');
+    expect(convert('&lt;3')).toBe('&lt;3');
+    // A quote or an apostrophe needs no entity in the text of a card.
+    expect(convert('&quot;dry&quot; and &#39;thing&#39;')).toBe(`"dry" and 'thing'`);
+    // A raw & of the dataset is escaped, not taken for an entity: 乾かす is drying this %&$# thing.
+    expect(convert('drying this %&$# thing')).toBe('drying this %&amp;$# thing');
+    expect(convert('乾かす')).toBe('乾かす');
+  });
+});
+
+describe('an svg of the dataset as a drawing of a card', () => {
+  const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${body}</svg>`;
+
+  it('drops the xml declaration and takes the text colour of the card', () => {
+    const raw = '<?xml version="1.0" encoding="UTF-8"?>\n' + svg('<path fill="var(--color-text, #000)" d="M0 0"/>');
+    expect(inlineSvg(raw, 'A drawing', 7)).toBe(svg('<path fill="currentColor" d="M0 0"/>'));
+  });
+
+  it('rejects anything that could act on the page', () => {
+    const unsafe = [
+      '<script>alert(1)</script>',
+      '<foreignObject><div>x</div></foreignObject>',
+      '<a href="https://example.com">x</a>',
+      '<path onload="alert(1)" d="M0 0"/>',
+      '<path fill="javascript:alert(1)" d="M0 0"/>',
+    ];
+    for (const body of unsafe) expect(() => inlineSvg(svg(body), 'A drawing', 1)).toThrow(/A drawing \(1\)/);
+    expect(() => inlineSvg('<div>x</div>', 'A drawing', 1)).toThrow(/not one svg/);
+    expect(() => inlineSvg(svg('<path d="M0 0"/>') + '<svg></svg>', 'A drawing', 1)).toThrow(/not one svg/);
+  });
+
+  it('renames every id, class and animation to the subject it belongs to', () => {
+    const raw = svg(
+      '<style>#highlight, .animate .fade-in { animation: 8s linear infinite fade-in; } @keyframes fade-in { 0% { opacity: 0; } } .cls-1 { fill: #0af; } #x { fill: #231f20; }</style>' +
+        '<g id="highlight"><path id="x" class="cls-1 fade-in"/></g>',
+    );
+    const out = inlineSvg(raw, 'A drawing', 4);
+    expect(out).toContain('#wk4-highlight, .wk4-animate .wk4-fade-in { animation: 8s linear infinite wk4-fade-in; }');
+    expect(out).toContain('@keyframes wk4-fade-in');
+    // A hex colour stays a colour: only the ids of the drawing are renamed.
+    expect(out).toContain('.wk4-cls-1 { fill: #0af; }');
+    expect(out).toContain('#wk4-x { fill: #231f20; }');
+    expect(out).toContain('<g id="wk4-highlight"><path id="wk4-x" class="wk4-cls-1 wk4-fade-in"/></g>');
+  });
+});

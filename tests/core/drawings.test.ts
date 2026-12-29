@@ -39,6 +39,15 @@ it('never holds a card back: without a connection, or with a slow one, there is 
   expect(await slow.of('休')).toContain('base64,cGlj');
 });
 
+it('does not ask again for a drawing that is not there', async () => {
+  // Most kanji of the WaniKani course have no drawing on sonnakanji.com.
+  const missing = site(() => Promise.reject(new Error('404')));
+  const drawings = createDrawings(missing.cache);
+  expect(await drawings.of('休')).toBeNull();
+  expect(await drawings.of('休')).toBeNull();
+  expect(missing.asked).toEqual(['https://www.sonnakanji.com/art/4f11.webp']);
+});
+
 it('names the source next to the drawing', () => {
   expect(withDrawing('<p></p><div class="story">x</div>', 'data:x')).toMatch(/<img [^>]*data:x">.*sonnakanji\.com.*<div class="story">x/);
 });

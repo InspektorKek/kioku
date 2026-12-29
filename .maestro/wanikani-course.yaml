@@ -1,0 +1,73 @@
+# Add the WaniKani course and go through the lesson of its first radical, 一.
+# Its illustration is WaniKani's own, added to the card from the bundled drawings when it is shown.
+# A radical is recognition only: the lesson asks for the meaning and never asks for writing the sign.
+# (The writing step of a WaniKani kanji is covered by the unit test: level 1 opens with 26 radical
+# lessons and a day brings 10 new cards, so 大 is out of reach of a short flow.)
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.course.wanikani
+# The course data is an asset of the app: its lesson comes when the deck is drawn.
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-course
+- tapOn:
+    id: deck.study
+- extendedWaitUntil:
+    visible: '一'
+    timeout: 20000 # The first web page after a clean install waits for WebKit to start.
+- waitForAnimationToEnd:
+    timeout: 2000
+# The illustration of the radical and the text that says what it shows.
+- assertVisible: 'The surface of the ground.*'
+- takeScreenshot: 2-lesson
+- tapOn:
+    id: study.gotIt
+- extendedWaitUntil:
+    visible:
+      id: study.typed
+    timeout: 5000
+- assertNotVisible:
+    id: writing.skip
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: study.typed
+- inputText: ground
+# Return checks the answer; a tap could hit a key while the keyboard moves.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Correct: ground'
+    timeout: 5000
+- assertVisible:
+    id: study.stage
+    text: 'Apprentice, returns in .*'
+- takeScreenshot: 3-answer
+- tapOn:
+    id: study.next
+- extendedWaitUntil:
+    visible:
+      id: study.gotIt
+    timeout: 10000
+- tapOn:
+    id: study.close
+- extendedWaitUntil:
+    visible:
+      id: deck.stage.Apprentice
+    timeout: 5000
+- assertVisible:
+    id: deck.stage.Apprentice
+    text: '.*1'
+- takeScreenshot: 4-progress
+- tapOn:
+    id: tabs.stats
+- extendedWaitUntil:
+    visible:
+      id: stats.course.WaniKani
+    timeout: 5000
+- takeScreenshot: 5-stats

@@ -5,7 +5,8 @@ module.exports = {
       displayName: 'core',
       testEnvironment: 'node',
       testMatch: ['<rootDir>/tests/core/**/*.test.ts'],
-      transform: { '\\.[jt]sx?$': ['babel-jest', { presets: ['babel-preset-expo'] }] },
+      // The build scripts are ES modules (.mjs), shared with the tests.
+      transform: { '\\.[cm]?[jt]sx?$': ['babel-jest', { presets: ['babel-preset-expo'] }] },
       transformIgnorePatterns: ['/node_modules/(?!(ts-fsrs|fzstd|fflate)/)'],
       moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
     },

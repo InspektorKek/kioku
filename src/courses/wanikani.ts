@@ -1,7 +1,43 @@
 import type { AnkiNotetype } from '@/anki/collection';
 
 import { buildCourse, type CourseContent } from './course';
-import { loadWanikaniLevels, type WanikaniSubject } from './wanikani/levels';
+
+/** A subject of the WaniKani course, as assets/wanikani/levels.data holds it (made by scripts/build-wanikani.mjs). */
+export interface WanikaniSubject {
+  id: number;
+  type: 'radical' | 'kanji' | 'vocabulary' | 'kana_vocabulary';
+  characters: string;
+  meanings: string[];
+  moreMeanings?: string[];
+  readings?: string[];
+  moreReadings?: string[];
+  meaningStory?: string;
+  readingStory?: string;
+  meaningHint?: string;
+  readingHint?: string;
+  context?: string;
+  pos?: string;
+  /** What the illustration of the radical shows. The drawing itself is in assets/wanikani/mnemonics.data, under the id. */
+  mnemonicAlt?: string;
+}
+
+export interface WanikaniLevel {
+  level: number;
+  subjects: WanikaniSubject[];
+}
+
+export interface WanikaniData {
+  note: string;
+  levels: WanikaniLevel[];
+}
+
+/** The illustration of a radical, as assets/wanikani/mnemonics.data holds it. */
+export interface WanikaniMnemonic {
+  /** What the drawing shows, for a reader that cannot see it. */
+  alt: string;
+  /** Inline svg, its ids and classes prefixed with `wk<id>-`. */
+  svg: string;
+}
 
 const CSS = `
 .asks { font-size: 15px; opacity: 0.6; }
@@ -11,9 +47,10 @@ const CSS = `
 .main { font-size: 30px; font-weight: 600; }
 .more { opacity: 0.6; }
 .story { margin-top: 14px; text-align: start; white-space: pre-line; }
-/* WaniKani's own mnemonic illustration: black lines on a light plate, so they show in dark mode too. */
-.mnemonic { width: min(70vw, 220px); aspect-ratio: 1; margin: 16px auto 0; padding: 10px; box-sizing: border-box; border-radius: 22px; background: #e7f1fc; }
+/* WaniKani's own mnemonic illustration: black lines on a white plate, so they show in dark mode too. */
+.mnemonic { width: min(70vw, 220px); aspect-ratio: 1; margin: 16px auto 0; padding: 10px; box-sizing: border-box; border-radius: 22px; background: #fff; }
 .mnemonic svg { display: block; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .mnemonic svg * { animation: none !important; } }
 .hint { margin-top: 12px; text-align: start; }
 .hint summary { opacity: 0.6; }
 .context { margin-top: 16px; text-align: start; font-size: 17px; }
@@ -29,20 +66,23 @@ const template = (ord: number, name: string, question: string, typed: string, an
   back: `${question}<hr>${answer}`,
 });
 
+/** Where the illustration of a radical goes: between its meaning and its story. */
+const STORY = '<div class="story">';
+
 const RADICAL: AnkiNotetype = {
   id: 6,
   name: 'Kioku WaniKani Radical',
   isCloze: false,
   css: CSS,
-  fields: ['Radical', 'Meaning', 'Meaning to learn', 'More meanings', 'Meaning story', 'Mnemonic picture'],
+  fields: ['Radical', 'Meaning', 'Meaning to learn', 'More meanings', 'Meaning story', 'Mnemonic'],
   templates: [
     template(
       0,
       'Meaning',
       '<div class="asks">Radical · Meaning</div><div class="sign">{{Radical}}</div>',
       'Meaning',
-      // Meaning, then WaniKani's illustration, then its story. Without an illustration the field is empty.
-      '<div class="main">{{Meaning to learn}}</div><div class="more">{{More meanings}}</div>{{Mnemonic picture}}<div class="story">{{Meaning story}}</div>',
+      // Meaning, then WaniKani's illustration, then its story. The illustration is an asset of its own, so the field stays empty or holds its key.
+      '<div class="main">{{Meaning to learn}}</div><div class="more">{{More meanings}}</div><div class="story">{{Meaning story}}</div>',
     ),
   ],
 };
@@ -109,11 +149,20 @@ const KANA_WORD: AnkiNotetype = {
 
 const joined = (list: readonly string[] | undefined, separator: string) => (list ?? []).join(separator);
 const attribute = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** WaniKani's mnemonic illustration of a radical on a light plate, with the text that says what it shows. */
-const mnemonicPlate = (s: WanikaniSubject) =>
-  s.mnemonicImage ? `<div class="mnemonic" role="img" aria-label="${attribute(s.mnemonicAlt ?? '')}">${s.mnemonicImage}</div>` : '';
 const meaningAnswers = (s: WanikaniSubject) => joined([...(s.meanings ?? []), ...(s.moreMeanings ?? [])], '; ');
 const readingAnswers = (s: WanikaniSubject) => joined([...(s.readings ?? []), ...(s.moreReadings ?? [])], '; ');
+
+/** The illustration of a radical on a white plate, with the text that says what it shows. */
+export const withMnemonic = (back: string, { alt, svg }: WanikaniMnemonic): string =>
+  back.replace(STORY, () => `<div class="mnemonic" role="img" aria-label="${attribute(alt)}">${svg}</div>${STORY}`);
+
+/** The key the illustration of a radical is filed under in the mnemonics: its WaniKani subject id, empty when it has none. */
+export const mnemonicKey = (card: { notetype: { fields: string[] }; fields: readonly string[] }): string =>
+  card.fields[card.notetype.fields.indexOf('Mnemonic')] ?? '';
+
+/** Whether a card shows WaniKani's own illustration: the meaning card of a radical that has one. */
+export const showsMnemonic = (card: { isCourse: boolean; notetype: { name: string; fields: string[] }; fields: readonly string[]; ord: number }): boolean =>
+  card.isCourse && card.ord === 0 && card.notetype.name === 'Kioku WaniKani Radical' && mnemonicKey(card) !== '';
 
 function noteOf(s: WanikaniSubject) {
   const key = String(s.id);
@@ -122,7 +171,7 @@ function noteOf(s: WanikaniSubject) {
   const meaningFields = [meaningAnswers(s), meaning, moreMeanings, s.meaningStory ?? ''];
   switch (s.type) {
     case 'radical':
-      return { key, notetype: RADICAL, fields: [s.characters, ...meaningFields, mnemonicPlate(s)] };
+      return { key, notetype: RADICAL, fields: [s.characters, ...meaningFields, s.mnemonicAlt ? key : ''] };
     case 'kanji':
       return {
         key,
@@ -146,9 +195,12 @@ function noteOf(s: WanikaniSubject) {
   }
 }
 
-export function wanikaniCourse(): CourseContent {
+/** The course from the text of assets/wanikani/levels.data: 60 levels, 9,721 subjects, at most 4 note types. */
+export function wanikaniCourse(data: string): CourseContent {
+  const parsed = JSON.parse(data) as WanikaniData;
+  if (!Array.isArray(parsed?.levels)) throw new Error('Not the data of the WaniKani course.');
   return buildCourse(
     'wanikani',
-    loadWanikaniLevels().map((level) => ({ name: `Level ${level.level}`, notes: level.subjects.map(noteOf) })),
+    parsed.levels.map((level) => ({ name: `Level ${level.level}`, notes: level.subjects.map(noteOf) })),
   );
 }
