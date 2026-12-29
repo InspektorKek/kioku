@@ -1,9 +1,19 @@
-import { acceptedAnswers, isAccepted } from '@/anki/answers';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+import { acceptedAnswers, isAccepted, sayable } from '@/anki/answers';
 import { renderCard } from '@/anki/render';
 import { courseSpeech } from '@/courses/courseSpeech';
+import { kanjiCourse } from '@/courses/kanji';
+import { cardKanjiPicture, showsDrawing } from '@/courses/kanjiPictures';
+import { newSignOf } from '@/courses/newSign';
 import { wanikaniCourse } from '@/courses/wanikani';
 import { createCourseRepository } from '@/data/courseRepository';
 import { createDeckRepository } from '@/data/deckRepository';
+import { writableSigns } from '@/data/strokes';
 import { createStudyRepository } from '@/data/studyRepository';
 import { KNOWN_TO_UNLOCK } from '@/domain/courses';
 import { createScheduler } from '@/domain/scheduler';
@@ -12,6 +22,8 @@ import { Rating } from '@/domain/types';
 import { createTestDatabase } from '../support/nodeDatabase';
 
 const NOW = new Date(2026, 5, 15, 12).getTime();
+/** The bundled recordings, by word and reading. */
+const recordings = new Set([...readFileSync(join(__dirname, '../../src/data/wordSounds.ts'), 'utf8').matchAll(/'(.+)\|(.+)': require\(/g)].map((match) => `${match[1]}|${match[2]}`));
 const course = wanikaniCourse();
 const { notetypes, notes, cards, decks } = course.collection;
 const typeOf = (id: number) => notetypes.find((notetype) => notetype.id === id)!;
@@ -160,3 +172,165 @@ it('installs with level 1 open and unlocks level 2 at 90%', async () => {
   expect(unlocked.children.map((level) => level.locked).slice(0, 3)).toEqual([0, 0, 1]);
   expect(unlocked.known).toBe(needed);
 }, 60_000);
+
+/** The alternatives of an answer field, split as the app splits them: by comma, slash and semicolon, without notes in brackets. */
+const pieces = (value: string) =>
+  value
+    .replace(/<br\s*\/?>|<\/?(div|p|li)[^>]*>/gi, ';')
+    .replace(/\([^)]*\)|（[^）]*）/g, ' ')
+    .split(/[,;/、；・]/)
+    .map((part) => part.trim())
+    .filter((part) => /[\p{L}\p{N}]/u.test(part) && part.length <= 60 && !/^\d+$/.test(part));
+
+it('accepts every meaning and reading it teaches when it is typed', () => {
+  const wrong: string[] = [];
+  let checked = 0;
+  for (const note of notes) {
+    const notetype = typeOf(note.notetypeId);
+    for (const template of notetype.templates) {
+      const accepted = acceptedAnswers(notetype, note.fields, template.ord);
+      const typed = /\{\{type:([^{}]+)\}\}/.exec(template.front)![1];
+      for (const piece of pieces(note.fields[notetype.fields.indexOf(typed)])) {
+        checked++;
+        if (!isAccepted(piece, accepted)) wrong.push(`${notetype.name} ${note.fields[0]} ${template.name} ${JSON.stringify(piece)} => ${JSON.stringify(accepted)}`);
+      }
+      if (isAccepted('zzz', accepted)) wrong.push(`${notetype.name} ${note.fields[0]} ${template.name} accepts zzz`);
+    }
+  }
+  expect([wrong.slice(0, 10), checked]).toEqual([[], checked]);
+  expect(checked).toBeGreaterThan(25_000);
+});
+
+it('speaks the primary reading of a reading card, and keeps a meaning card silent', () => {
+  // The recordings as the app looks them up, read from their source: their sound files do not load in these tests.
+  const bundled = (word: string, reading: string) => recordings.has(`${word}|${reading}`);
+  const spoken = new Set<string>();
+  for (const note of notes) {
+    const notetype = typeOf(note.notetypeId);
+    for (const template of notetype.templates) {
+      const speech = courseSpeech({ notetype, fields: note.fields, ord: template.ord });
+      if (template.name === 'Reading') {
+        const primary = note.fields[notetype.fields.indexOf('Reading')].split('; ')[0];
+        expect([notetype.name, note.fields[0], speech]).toEqual([notetype.name, note.fields[0], sayable(primary)]);
+        expect([notetype.name, note.fields[0], speech, /[a-z]/i.test(speech)]).toEqual([notetype.name, note.fields[0], speech, false]);
+        if (bundled(note.fields[0], speech)) spoken.add(`${note.fields[0]}|${speech}`);
+      } else {
+        expect([notetype.name, note.fields[0], speech, bundled(note.fields[0], speech)]).toEqual([notetype.name, note.fields[0], '', false]);
+      }
+    }
+  }
+  // The bundled recordings of Tofugu and WaniKani are used where the word and its reading match one of them.
+  expect(spoken.size).toBe(386);
+  const word = noteOf('Kioku WaniKani Word', '一つ');
+  expect(bundled(word.fields[0], courseSpeech({ notetype: typeOf(word.notetypeId), fields: word.fields, ord: 1 }))).toBe(true);
+});
+
+it('lets a WaniKani kanji lesson write the kanji, and skips the ones without strokes', () => {
+  const kanjiType = typeOf(noteOf('Kioku WaniKani Kanji', '大').notetypeId);
+  const written: string[] = [];
+  const missing: string[] = [];
+  for (const note of notesOf('Kioku WaniKani Kanji')) {
+    const sign = note.fields[0];
+    expect(newSignOf({ notetype: kanjiType, fields: note.fields, ord: 0 })).toBe(sign);
+    expect(newSignOf({ notetype: kanjiType, fields: note.fields, ord: 1 })).toBeUndefined();
+    if (writableSigns(sign).includes(sign)) written.push(sign);
+    else missing.push(sign);
+  }
+  // Every kanji is written once, the first time the course shows it, and only when its strokes are known.
+  expect([written.length, new Set(written).size]).toEqual([2047, 2047]);
+  expect(missing).toHaveLength(51);
+  for (const sign of ['々', '頁', '苺']) expect(missing).toContain(sign);
+  expect(writableSigns('頁')).toEqual([]);
+  for (const name of ['Kioku WaniKani Radical', 'Kioku WaniKani Word', 'Kioku WaniKani Kana Word']) {
+    const type = notetypes.find((notetype) => notetype.name === name)!;
+    expect(newSignOf({ notetype: type, fields: notesOf(name)[0].fields, ord: 0 })).toBeUndefined();
+  }
+});
+
+it('shows the WaniKani mnemonic illustration of a radical on the meaning card between the meaning and its story', () => {
+  const radicalType = typeOf(noteOf('Kioku WaniKani Radical', '一').notetypeId);
+  expect(radicalType.css).toContain('.mnemonic { width: min(70vw, 220px); aspect-ratio: 1;');
+  expect(radicalType.css).toContain('background: #e7f1fc;');
+  expect(radicalType.css).toContain('.mnemonic svg { display: block; width: 100%; height: 100%; }');
+
+  const withPicture = notesOf('Kioku WaniKani Radical').filter((note) => note.fields[5] !== '');
+  expect(withPicture).toHaveLength(249);
+  // Every illustration is the dataset's svg with the dataset's alt text.
+  for (const note of withPicture) {
+    expect([note.fields[0].length, note.fields[5].startsWith('<div class="mnemonic" role="img" aria-label="')]).toEqual([note.fields[0].length, true]);
+    expect(note.fields[5]).toMatch(/<svg[\s>][\s\S]*<\/svg><\/div>$/);
+    expect(note.fields[5]).not.toMatch(/<script|aria-hidden/i);
+  }
+
+  const radical = noteOf('Kioku WaniKani Radical', '一');
+  const { front, back } = renderCard(radicalType, radical.fields, 0);
+  const plate = /<div class="mnemonic" role="img" aria-label="([^"]*)">(<svg[\s\S]*<\/svg>)<\/div>/.exec(back.html);
+  expect(plate?.[1]).toBe('The surface of the ground, corresponding to the horizontal line of the radical.');
+  expect(plate?.[2]).toContain('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 1420">');
+  expect(plate?.[2]).toContain('</svg>');
+  // Meaning, then the illustration, then the story.
+  expect(back.html.indexOf('class="main"')).toBeLessThan(back.html.indexOf('class="mnemonic"'));
+  expect(back.html.indexOf('class="mnemonic"')).toBeLessThan(back.html.indexOf('class="story"'));
+  expect(back.html).toContain('<b>ground</b>');
+  // No picture on the question, and no emoji strip anywhere.
+  expect(front.html).not.toContain('mnemonic');
+  expect(front.html).not.toContain('<svg');
+  expect(back.html).not.toContain('aria-hidden="true"');
+});
+
+it('shows no picture and no emoji strip for a radical that has no illustration', () => {
+  const radicalType = typeOf(noteOf('Kioku WaniKani Radical', 'ラ').notetypeId);
+  const plain = notesOf('Kioku WaniKani Radical').filter((note) => note.fields[5] === '');
+  expect(plain).toHaveLength(503 - 249);
+  // The 18 radicals that have a drawing instead of a character have no mnemonic illustration either.
+  for (const note of notesOf('Kioku WaniKani Radical').filter((candidate) => candidate.fields[0].startsWith('<svg'))) expect(note.fields[5]).toBe('');
+  const radical = noteOf('Kioku WaniKani Radical', 'ラ');
+  expect(radical.fields[5]).toBe('');
+  const { front, back } = renderCard(radicalType, radical.fields, 0);
+  for (const html of [front.html, back.html]) {
+    expect(html).not.toContain('mnemonic');
+    expect(html).not.toContain('<svg');
+    expect(html).not.toContain('aria-hidden="true"');
+  }
+});
+
+it('shows the SonnaKanji drawing and the WaniKani illustrations, and keeps the emoji pictures in the kanji course', () => {
+  for (const name of ['Kioku WaniKani Radical', 'Kioku WaniKani Kanji', 'Kioku WaniKani Word', 'Kioku WaniKani Kana Word']) {
+    const type = notetypes.find((notetype) => notetype.name === name)!;
+    const note = notesOf(name)[0];
+    for (const template of type.templates) {
+      expect([name, template.ord, cardKanjiPicture(type, note.fields, template.ord)]).toEqual([name, template.ord, undefined]);
+      for (const html of [renderCard(type, note.fields, template.ord).front.html, renderCard(type, note.fields, template.ord).back.html]) {
+        expect([name, template.ord, /aria-hidden="true"|flex-wrap:wrap/.test(html)]).toEqual([name, template.ord, false]);
+      }
+    }
+    expect([name, showsDrawing({ isCourse: true, notetype: { name }, ord: 0 })]).toEqual([name, name === 'Kioku WaniKani Kanji']);
+    expect(showsDrawing({ isCourse: true, notetype: { name }, ord: 1 })).toBe(false);
+  }
+  expect(showsDrawing({ isCourse: false, notetype: { name: 'Kioku WaniKani Kanji' }, ord: 0 })).toBe(false);
+  // The kanji course keeps its emoji pictures and its drawing.
+  const kanjiCourseContent = kanjiCourse().collection;
+  const kanjiType = kanjiCourseContent.notetypes.find((notetype) => notetype.name === 'Kioku Kanji')!;
+  const kanjiNote = kanjiCourseContent.notes.find((note) => note.fields[0] === '大' && note.notetypeId === kanjiType.id)!;
+  expect(cardKanjiPicture(kanjiType, kanjiNote.fields, 0)?.result).toBeTruthy();
+  expect(cardKanjiPicture(kanjiType, kanjiNote.fields, 1)).toBeUndefined();
+  expect(showsDrawing({ isCourse: true, notetype: kanjiType, ord: 0 })).toBe(true);
+});
+
+it('generates the same files from the dataset every time', () => {
+  const dataset = join(homedir(), 'src', 'wanikani-data');
+  if (!existsSync(dataset)) return;
+  const folder = join(__dirname, '../../src/courses/wanikani');
+  const digest = () =>
+    createHash('sha256')
+      .update(readdirSync(folder).sort().map((file) => [file, createHash('sha256').update(readFileSync(join(folder, file))).digest('hex')].join(':')).join('\n'))
+      .digest('hex');
+  const script = join(__dirname, '../../scripts/build-wanikani.mjs');
+  const before = digest();
+  execFileSync(process.execPath, [script, dataset]);
+  expect(digest()).toBe(before);
+  execFileSync(process.execPath, [script, dataset]);
+  expect(digest()).toBe(before);
+  expect(readFileSync(join(folder, 'levels.ts'), 'utf8')).toContain('Do not edit.');
+  expect(JSON.parse(readFileSync(join(folder, 'level-01.json'), 'utf8')).note).toContain('Do not edit.');
+}, 120_000);

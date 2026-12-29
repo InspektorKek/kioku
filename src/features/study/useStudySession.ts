@@ -8,7 +8,7 @@ import { wordSound } from '@/data/wordSounds';
 import { kanaPicture } from '@/data/kanaPictures';
 import { writableSigns } from '@/data/strokes';
 import { withKanaPicture } from '@/courses/kanaPictures';
-import { kanjiPicture, withDrawing, withKanjiPicture } from '@/courses/kanjiPictures';
+import { cardKanjiPicture, showsDrawing, withDrawing, withKanjiPicture } from '@/courses/kanjiPictures';
 import { newSignOf } from '@/courses/newSign';
 import type { PracticeKind, StudyCard } from '@/data/studyRepository';
 import { dueToday, findDeck } from '@/domain/deckTree';
@@ -73,21 +73,15 @@ function speechOf(card: StudyCard, { front, back }: RenderedCard, withVoice: boo
   return { text: withVoice && !isDecided ? spokenText(card.notetype, card.fields) : '' };
 }
 
-/** The card that teaches what a kanji of the course means. */
-const teachesKanji = (card: StudyCard) => card.isCourse && card.notetype.name === 'Kioku Kanji' && card.ord === 0;
-
-/** Without a `drawing` a kanji has its picture of emoji. */
+/** Without a `drawing` a kanji of the kanji course has its picture of emoji; the WaniKani course brings its own illustrations. */
 function render(card: StudyCard, drawing: string | null): RenderedCard {
   const rendered = renderCard(card.notetype, card.fields, card.ord, { tags: card.tags, deck: card.deck, notetype: card.notetype.name });
   if (!card.isCourse) return rendered;
   if (drawing) return { ...rendered, back: { ...rendered.back, html: withDrawing(rendered.back.html, drawing) } };
   const [sign, meaning] = card.fields;
-  const [kind] = card.notetype.fields;
-  // The second card of a kanji asks for its reading, which has a story of its own.
-  if (card.notetype.name.startsWith('Kioku Kanji') && (kind === 'Sign' || kind === 'Kanji') && card.ord === 0) {
-    const picture = kanjiPicture(kind, sign);
-    return picture ? { ...rendered, back: { ...rendered.back, html: withKanjiPicture(rendered.back.html, picture, meaning) } } : rendered;
-  }
+  // Only the kanji course has emoji pictures: a WaniKani card shows WaniKani's own illustration, if it has one.
+  const picture = cardKanjiPicture(card.notetype, card.fields, card.ord);
+  if (picture) return { ...rendered, back: { ...rendered.back, html: withKanjiPicture(rendered.back.html, picture, meaning) } };
   if (!isKanaLesson(card)) return rendered;
   return { ...rendered, back: { ...rendered.back, html: withKanaPicture(rendered.back.html, sign, kanaPicture(sign)) } };
 }
@@ -150,7 +144,7 @@ export function useStudySession(deckId: number, { beyondLimit, practice }: Optio
         return null;
       };
       const card = await next();
-      const rendered = card && render(card, teachesKanji(card) ? await drawings.of(card.fields[0]) : null);
+      const rendered = card && render(card, showsDrawing(card) ? await drawings.of(card.fields[0]) : null);
       const scheduler = createScheduler(options.desiredRetention);
       // A deck that has a field to type asks for it whatever the setting says, as Anki does.
       const accepted =

@@ -418,6 +418,17 @@ const tile = (emoji: string, size: number, name: string) =>
 const after = (sign: string, next: string) =>
   `<div style="display:flex;gap:10px"><div style="font-size:24px;line-height:48px;opacity:.5">${sign}</div>${next}</div>`;
 
+/** The emoji picture of a card: the kanji course's cards have them, the other courses never do. The second card of a kanji asks for its reading, which has a story of its own. */
+export function cardKanjiPicture(notetype: { name: string; fields: string[] }, fields: readonly string[], ord: number): Picture | undefined {
+  const [kind] = notetype.fields;
+  if (ord !== 0 || !notetype.name.startsWith('Kioku Kanji') || (kind !== 'Sign' && kind !== 'Kanji')) return undefined;
+  return kanjiPicture(kind, fields[0]);
+}
+
+/** Whether a card shows a SonnaKanji drawing: the meaning card of a kanji in the kanji and the WaniKani course. */
+export const showsDrawing = (card: { isCourse: boolean; notetype: { name: string }; ord: number }): boolean =>
+  card.isCourse && card.ord === 0 && (card.notetype.name === 'Kioku Kanji' || card.notetype.name === 'Kioku WaniKani Kanji');
+
 /** The back of a card with a drawing above its meaning story. On a light ground in dark mode too: its lines are dark. */
 export const withDrawing = (back: string, address: string): string =>
   back.replace(

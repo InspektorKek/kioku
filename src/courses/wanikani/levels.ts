@@ -15,6 +15,10 @@ export interface WanikaniSubject {
   readingHint?: string;
   context?: string;
   pos?: string;
+  /** WaniKani mnemonic illustration of a radical, inline svg. */
+  mnemonicImage?: string;
+  /** What the illustration shows, for a reader that cannot see it. */
+  mnemonicAlt?: string;
 }
 
 export interface WanikaniLevel {

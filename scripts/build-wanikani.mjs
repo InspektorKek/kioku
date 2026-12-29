@@ -68,17 +68,33 @@ const split = (items, flag) => {
   return { primary, more };
 };
 
+/** An svg of the dataset, inline so the app needs no file: no xml declaration, text colour as currentColor, no script. */
+function inlineSvg(path, what) {
+  const svg = readFileSync(join(DATASET, path), 'utf8')
+    .replace(/<\?xml[^>]*\?>/g, '')
+    .replace(/var\(--color-text,\s*[^)]+\)/g, 'currentColor')
+    .trim();
+  if (/<script/i.test(svg)) throw new Error(`${what} (${path}) has a script`);
+  if (!/^<svg[\s>][\s\S]*<\/svg>$/.test(svg)) throw new Error(`${what} (${path}) is not one svg`);
+  return svg;
+}
+
 /** The 18 radicals without a character use their image from the dataset, inline so the app needs no file. */
 function radicalSign(subject) {
   if (subject.characters) return escape(subject.characters);
   const path = subject.character_images?.[0];
   if (!path) throw new Error(`Radical ${subject.id} has no character and no image`);
-  const svg = readFileSync(join(DATASET, path), 'utf8')
-    .replace(/<\?xml[^>]*\?>/g, '')
-    .replace(/var\(--color-text,\s*[^)]+\)/g, 'currentColor')
-    .trim();
-  if (/<script/i.test(svg)) throw new Error(`Radical image ${path} has a script`);
-  return svg;
+  return inlineSvg(path, `Radical image of ${subject.id}`);
+}
+
+/** WaniKani's own mnemonic illustration of a radical, with the text that says what it shows. Not every radical has one. */
+function mnemonicImage(subject) {
+  const image = subject.mnemonic_image;
+  if (!image) return {};
+  const alt = (image.alt ?? '').trim();
+  if (!image.src) throw new Error(`Mnemonic image of radical ${subject.id} has no file`);
+  if (!alt) throw new Error(`Mnemonic image of radical ${subject.id} has no alt text`);
+  return { mnemonicImage: inlineSvg(image.src, `Mnemonic image of radical ${subject.id}`), mnemonicAlt: alt };
 }
 
 function contextHtml(sentences) {
@@ -109,7 +125,9 @@ export function subjectRecord(subject) {
   if (context) record.context = context;
   const pos = escape((subject.parts_of_speech ?? []).join(', '));
   if (pos) record.pos = pos;
-  for (const text of [record.characters, ...record.meanings, ...(record.moreMeanings ?? []), ...(record.readings ?? []), ...(record.moreReadings ?? []), story, readingStory, meaningHint, readingHint, context, pos]) {
+  if (subject.type === 'radical') Object.assign(record, mnemonicImage(subject));
+  const alt = record.mnemonicAlt ? [record.mnemonicAlt] : [];
+  for (const text of [record.characters, ...record.meanings, ...(record.moreMeanings ?? []), ...(record.readings ?? []), ...(record.moreReadings ?? []), story, readingStory, meaningHint, readingHint, context, pos, ...alt]) {
     if (/<\/?(?:radical|kanji|vocabulary|reading|vocabuarly|erading)\b/i.test(text)) throw new Error(`Leftover WaniKani markup in subject ${subject.id}`);
   }
   return record;
@@ -162,6 +180,10 @@ function main() {
     '  readingHint?: string;',
     '  context?: string;',
     '  pos?: string;',
+    '  /** WaniKani mnemonic illustration of a radical, inline svg. */',
+    '  mnemonicImage?: string;',
+    '  /** What the illustration shows, for a reader that cannot see it. */',
+    '  mnemonicAlt?: string;',
     '}',
     '',
     'export interface WanikaniLevel {',

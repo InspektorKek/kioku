@@ -136,7 +136,7 @@ export function SettingsScreen({ chooseBackup }: { chooseBackup: () => Promise<s
         <TextRow>Stroke order: KanjiVG © Ulrich Apel, kanjivg.tagaini.net, CC BY-SA 3.0, made smaller for this app.</TextRow>
         <TextRow>Kanji drawings belong to SonnaKanji and are loaded from sonnakanji.com when you open a card. Offline, emoji take their place.</TextRow>
         <TextRow>Words of the Kanji course: recordings by Tofugu and WaniKani, tofugu.com, wanikani.com, CC BY-SA 4.0, made equally loud and shorter for this app.</TextRow>
-        <TextRow>WaniKani course: radicals, kanji, words, readings, stories and sentences from WaniKani by Tofugu, wanikani.com, collected in github.com/naqerl/wanikani-data.</TextRow>
+        <TextRow>WaniKani course: radicals, kanji, words, readings, stories, illustrations and sentences from WaniKani by Tofugu, wanikani.com, collected in github.com/naqerl/wanikani-data.</TextRow>
         <TextRow>Kana pictures: Japanese Kana Mnemonic Chart by B. Domangue, illustrations by LeafPiece, commons.wikimedia.org, CC BY-SA 4.0, cut out and coloured for this app.</TextRow>
       </Group>
     </Screen>

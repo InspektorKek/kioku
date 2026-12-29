@@ -11,6 +11,9 @@ const CSS = `
 .main { font-size: 30px; font-weight: 600; }
 .more { opacity: 0.6; }
 .story { margin-top: 14px; text-align: start; white-space: pre-line; }
+/* WaniKani's own mnemonic illustration: black lines on a light plate, so they show in dark mode too. */
+.mnemonic { width: min(70vw, 220px); aspect-ratio: 1; margin: 16px auto 0; padding: 10px; box-sizing: border-box; border-radius: 22px; background: #e7f1fc; }
+.mnemonic svg { display: block; width: 100%; height: 100%; }
 .hint { margin-top: 12px; text-align: start; }
 .hint summary { opacity: 0.6; }
 .context { margin-top: 16px; text-align: start; font-size: 17px; }
@@ -31,14 +34,15 @@ const RADICAL: AnkiNotetype = {
   name: 'Kioku WaniKani Radical',
   isCloze: false,
   css: CSS,
-  fields: ['Radical', 'Meaning', 'Meaning to learn', 'More meanings', 'Meaning story'],
+  fields: ['Radical', 'Meaning', 'Meaning to learn', 'More meanings', 'Meaning story', 'Mnemonic picture'],
   templates: [
     template(
       0,
       'Meaning',
       '<div class="asks">Radical · Meaning</div><div class="sign">{{Radical}}</div>',
       'Meaning',
-      '<div class="main">{{Meaning to learn}}</div><div class="more">{{More meanings}}</div><div class="story">{{Meaning story}}</div>',
+      // Meaning, then WaniKani's illustration, then its story. Without an illustration the field is empty.
+      '<div class="main">{{Meaning to learn}}</div><div class="more">{{More meanings}}</div>{{Mnemonic picture}}<div class="story">{{Meaning story}}</div>',
     ),
   ],
 };
@@ -104,6 +108,10 @@ const KANA_WORD: AnkiNotetype = {
 };
 
 const joined = (list: readonly string[] | undefined, separator: string) => (list ?? []).join(separator);
+const attribute = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** WaniKani's mnemonic illustration of a radical on a light plate, with the text that says what it shows. */
+const mnemonicPlate = (s: WanikaniSubject) =>
+  s.mnemonicImage ? `<div class="mnemonic" role="img" aria-label="${attribute(s.mnemonicAlt ?? '')}">${s.mnemonicImage}</div>` : '';
 const meaningAnswers = (s: WanikaniSubject) => joined([...(s.meanings ?? []), ...(s.moreMeanings ?? [])], '; ');
 const readingAnswers = (s: WanikaniSubject) => joined([...(s.readings ?? []), ...(s.moreReadings ?? [])], '; ');
 
@@ -114,7 +122,7 @@ function noteOf(s: WanikaniSubject) {
   const meaningFields = [meaningAnswers(s), meaning, moreMeanings, s.meaningStory ?? ''];
   switch (s.type) {
     case 'radical':
-      return { key, notetype: RADICAL, fields: [s.characters, ...meaningFields] };
+      return { key, notetype: RADICAL, fields: [s.characters, ...meaningFields, mnemonicPlate(s)] };
     case 'kanji':
       return {
         key,

@@ -17,7 +17,8 @@ export function newSignOf({ notetype, fields: [sign], ord }: { notetype: { name?
     case 'Sign':
       return sign;
     case 'Kanji':
-      return notetype.name === 'Kioku WaniKani Kanji' || partSigns().has(sign) ? undefined : sign;
+      // The kanji course teaches some of its signs as parts first, and writes them there. WaniKani writes every kanji.
+      return notetype.name === 'Kioku Kanji' && partSigns().has(sign) ? undefined : sign;
   }
   return undefined;
 }
