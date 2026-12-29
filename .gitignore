@@ -44,3 +44,6 @@ example
 
 # Build output, logs, Maestro
 .tools/
+
+# Swift package caches
+.build/
