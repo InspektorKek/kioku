@@ -1,6 +1,7 @@
 // Makes assets/wanikani/levels.data and assets/wanikani/mnemonics.data from the wanikani-data dataset.
-// Usage: node scripts/build-wanikani.mjs [folder with the dataset] [output folder]
+// Usage: node scripts/build-wanikani.mjs [folder with the dataset] [output folder] [dataset commit]
 //   default dataset: ~/src/wanikani-data, default output: assets/wanikani
+//   The dataset commit is read from the dataset's git checkout; pass it for a tarball.
 // The data ships as two asset files, not as JavaScript modules, so the app's bundle stays small:
 // levels.data is the course itself (read when the course is added) and mnemonics.data the drawings of
 // the radicals (read when a card shows one).
@@ -19,10 +20,18 @@ const DATASET = resolve(process.argv[2] ?? join(homedir(), 'src', 'wanikani-data
 const OUT = resolve(process.argv[3] ?? join(ROOT, 'assets', 'wanikani'));
 /** The commit of the dataset the assets were built from, so the same data can be rebuilt. */
 function datasetRevision() {
+  const given = process.argv[4]?.trim();
+  if (given) {
+    if (!/^[0-9a-f]{7,40}$/i.test(given)) throw new Error(`Dataset commit ${given} is not a commit hash`);
+    return given;
+  }
   try {
-    return execFileSync('git', ['-C', DATASET, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    return execFileSync('git', ['-C', DATASET, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   } catch {
-    return 'unknown';
+    throw new Error(
+      `Cannot read the commit of the dataset at ${DATASET}: it is not a git checkout. ` +
+        'Pass the commit as the third argument: node scripts/build-wanikani.mjs [dataset folder] [output folder] <commit>',
+    );
   }
 }
 /** The files this script owns in OUT. Anything else there is left alone. */

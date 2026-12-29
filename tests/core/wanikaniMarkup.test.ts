@@ -63,11 +63,35 @@ describe('an svg of the dataset as a drawing of a card', () => {
       '<use href="&#x6a;avascript:alert(1)"/>',
       '<style>@import url(https://evil.example/x.css)</style>',
       '<path style="fill:url(https://evil.example/x.svg)"/>',
+      // CSS reads url() in any case, in a style element or in a presentation attribute.
+      '<style>.a{fill:URL(https://evil.example/x.svg)}</style>',
+      '<style>@font-face{src:URL(https://evil.example/f.woff)}</style>',
+      '<path fill="URL(https://evil.example/x.svg)" d="M0 0"/>',
+      // CSS escapes and comments can spell url() without the word url( appearing.
+      '<path style="fill:\\75 rl(https://evil.example/x.svg)"/>',
+      '<path style="fill:\\000075rl(https://evil.example/x.svg)"/>',
+      '<path style="fill:url/**/(https://evil.example/x.svg)"/>',
       '<path id="x&#106;" d="M0 0"/>',
     ];
     for (const body of unsafe) expect(() => inlineSvg(svg(body), 'A drawing', 1)).toThrow(/A drawing \(1\)/);
     expect(() => inlineSvg('<div>x</div>', 'A drawing', 1)).toThrow(/not one svg/);
     expect(() => inlineSvg(svg('<path d="M0 0"/>') + '<svg></svg>', 'A drawing', 1)).toThrow(/not one svg/);
+  });
+
+  it('rejects a selector that is not an id or a class of the drawing', () => {
+    const bad = ['*{display:none}', 'div{display:none}', '[id="root"]{display:none}', '.a:hover{fill:red}', 'svg path{fill:red}', '@font-face{src:local(x)}'];
+    for (const css of bad) expect(() => inlineSvg(svg(`<style>${css}</style>`), 'A drawing', 1)).toThrow(/A drawing \(1\)/);
+    // Even an id or class the drawing does not define is prefixed, so it can never match the page around the card.
+    const out = inlineSvg(svg('<style>#root{display:none} .x{fill:red}</style><path d="M0 0"/>'), 'A drawing', 3);
+    expect(out).toContain('#wk3-root{display:none}');
+    expect(out).toContain('.wk3-x{fill:red}');
+  });
+
+  it('renames a local clip reference whatever the case of url', () => {
+    const raw = svg('<defs><clipPath id="x"><path d="M0 0"/></clipPath></defs><path fill="URL(#x)" style="clip-path:URL(#x)" d="M0 0"/>');
+    const out = inlineSvg(raw, 'A drawing', 4);
+    expect(out).toContain('fill="URL(#wk4-x)"');
+    expect(out).toContain('style="clip-path:URL(#wk4-x)"');
   });
 
   it('scopes only selectors: colours, strings, url(...) and id names stay as they are', () => {

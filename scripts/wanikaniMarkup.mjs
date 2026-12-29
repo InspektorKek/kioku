@@ -94,21 +94,26 @@ function checkAttributes(text, what, key) {
     const value = double ?? single ?? '';
     // A character reference such as &#106; could spell a name that no check ever sees.
     if (value.includes('&')) throw fail(what, key, `an entity in ${name}`);
+    // A backslash is a CSS escape and /* a CSS comment: either can hide a url() from every check.
+    if (value.includes('\\')) throw fail(what, key, `an escape in ${name}`);
+    if (value.includes('/*')) throw fail(what, key, `a comment in ${name}`);
+    if (name === 'style') checkCss(value, what, key);
     checkUrls(value, what, key);
     at = attribute.lastIndex;
   }
 }
 
-/** A url() in a drawing names a clip of the drawing itself, never another document or a script. */
+/** A url() in a drawing names a clip of the drawing itself, never another document or a script. CSS reads url() in any case. */
 function checkUrls(text, what, key) {
-  for (const url of text.matchAll(/url\(\s*(['"]?)([^)]*?)\1\s*\)/g)) {
+  for (const url of text.matchAll(/url\(\s*(['"]?)([^)]*?)\1\s*\)/gi)) {
     if (!/^#[A-Za-z_][\w-]*$/.test(url[2])) throw fail(what, key, `url(${url[2]})`);
   }
 }
 
-/** A style element must not import, escape, or load anything from outside. */
+/** A style element or attribute must not import, escape, comment out, or load anything from outside. */
 function checkCss(css, what, key) {
   if (/[<&\\]/.test(css)) throw fail(what, key, 'markup or escapes in its style');
+  if (css.includes('/*')) throw fail(what, key, 'a comment in its style');
   checkUrls(css, what, key);
 }
 
@@ -142,18 +147,31 @@ function checkSvg(svg, what, key) {
 }
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A compound selector of a drawing: one or more ids or classes, no tag, universal, attribute or pseudo selector. */
+const COMPOUND = /^(?:[.#][A-Za-z_-][\w-]*)+$/;
+/** A selector of a drawing may only name ids and classes joined by combinators. */
+function checkSelector(selector, what, key) {
+  for (const part of selector.split(',')) {
+    const trimmed = part.trim();
+    if (trimmed === '' || /^[>+~]|[>+~]$/.test(trimmed)) throw fail(what, key, `a selector it may not have: ${selector.trim().slice(0, 30)}`);
+    for (const token of trimmed.split(/\s*[>+~]\s*|\s+/)) {
+      if (!COMPOUND.test(token)) throw fail(what, key, `a selector it may not have: ${selector.trim().slice(0, 30)}`);
+    }
+  }
+}
 
 /**
  * A `<style>` of a drawing reaches the whole document, so every name it uses carries the subject it belongs to.
  * Only selectors are rewritten: hex colours, strings and url(...) values in declarations stay as they are.
  */
-function scopeCss(css, prefix, ids) {
+function scopeCss(css, prefix, what, key) {
   const frames = [...new Set([...css.matchAll(/@keyframes\s+([\w-]+)/g)].map((match) => match[1]))];
-  const selectorName = (name) => (ids.has(name) ? `#${prefix}${name}` : `#${name}`);
-  const renameSelector = (selector) =>
-    selector
-      .replace(/#([A-Za-z_][\w-]*)/g, (_, name) => selectorName(name))
+  const renameSelector = (selector) => {
+    checkSelector(selector, what, key);
+    return selector
+      .replace(/#([A-Za-z_][\w-]*)/g, (_, name) => `#${prefix}${name}`)
       .replace(/\.([A-Za-z_][\w-]*)/g, (_, name) => `.${prefix}${name}`);
+  };
   const renameValue = (value) => {
     const animated = value.replace(/(animation(?:-name)?\s*:\s*)([^;}]+)/g, (whole, lead, list) =>
       lead +
@@ -192,7 +210,8 @@ function scopeCss(css, prefix, ids) {
       const body = text.slice(open + 1, end);
       const trimmed = prelude.trimStart();
       if (trimmed.startsWith('@')) {
-        // A keyframes body has no selectors; other at-rules such as @media hold rules that do.
+        if (!/^@(keyframes|media)\b/.test(trimmed)) throw fail(what, key, `at-rule ${trimmed.slice(0, 20)}`);
+        // A keyframes body has no selectors; @media holds rules that do.
         out += renameValue(prelude) + '{' + (/^@keyframes\b/.test(trimmed) ? body : rename(body)) + '}';
       } else {
         out += renameSelector(prelude) + '{' + renameValue(body) + '}';
@@ -219,8 +238,8 @@ export function inlineSvg(raw, what, key) {
   const ids = new Set([...svg.matchAll(/\bid=(["'])([^"']+)\1/g)].map((match) => match[2]));
   let out = svg
     .replace(/\b(id|class)=(["'])([^"']*)\2/g, (whole, name, quote, value) => `${name}=${quote}${value.split(/\s+/).map((token) => (token ? prefix + token : token)).join(' ')}${quote}`)
-    .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, open, css, close) => open + scopeCss(css, prefix, ids) + close);
+    .replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, open, css, close) => open + scopeCss(css, prefix, what, key) + close);
   // A drawing refers to its own ids only in url(#…) and in href="#…"; the dataset has none, but a change there must keep working.
-  out = out.replace(/(url\(["']?#|href="#|xlink:href="#)([A-Za-z_][\w-]*)/g, (whole, lead, name) => (ids.has(name) ? `${lead}${prefix}${name}` : whole));
+  out = out.replace(/(url\(["']?#|href="#|xlink:href="#)([A-Za-z_][\w-]*)/gi, (whole, lead, name) => (ids.has(name) ? `${lead}${prefix}${name}` : whole));
   return out;
 }
