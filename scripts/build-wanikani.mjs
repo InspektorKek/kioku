@@ -8,7 +8,7 @@
 // The output is deterministic: no timestamps and the same order every time.
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,8 +39,17 @@ function datasetRevision() {
   } catch {
     top = '';
   }
+  // A dataset folder reached through a symlink is the dataset itself, so both paths are compared where they really are.
+  const real = (path) => {
+    try {
+      return realpathSync(path);
+    } catch {
+      return '';
+    }
+  };
   // An enclosing repository is not the dataset: a folder inside another checkout must not borrow its HEAD.
-  const checkout = top !== '' && resolve(top) === DATASET;
+  const resolvedTop = top !== '' ? real(top) : '';
+  const checkout = resolvedTop !== '' && resolvedTop === real(DATASET);
   if (given) {
     if (!/^[0-9a-f]{7,40}$/i.test(given)) throw new Error(`Dataset commit ${given} is not a commit hash`);
     if (checkout) {

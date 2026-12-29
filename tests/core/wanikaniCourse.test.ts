@@ -488,10 +488,12 @@ maybeIt('refuses a dataset commit that does not resolve and a folder that is not
     // A well-formed hash that is not in the dataset's history is refused.
     expect(run(dataset, '0000000000000000000000000000000000000000')).toMatch(/does not resolve/);
     expect(run(dataset, 'notasha')).toMatch(/not a commit hash/);
+    const head = execFileSync('git', ['-C', dataset, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     // Inside another repository the folder must not borrow its HEAD; outside any repository it is no checkout either.
     const inside = copyOfData(ROOT);
     try {
       expect(run(inside)).toMatch(/not a git checkout/);
+      expect(run(inside, head)).toMatch(/not a git checkout/);
     } finally {
       rmSync(inside, { recursive: true, force: true });
     }
@@ -500,6 +502,16 @@ maybeIt('refuses a dataset commit that does not resolve and a folder that is not
       expect(run(outside)).toMatch(/not a git checkout/);
     } finally {
       rmSync(outside, { recursive: true, force: true });
+    }
+    // A symlink to the dataset is the dataset's own checkout, with or without its commit hash.
+    const linkParent = mkdtempSync(join(tmpdir(), 'kioku-wanikani-link-'));
+    const link = join(linkParent, 'dataset');
+    symlinkSync(dataset, link);
+    try {
+      expect(run(link, head)).toBe('');
+      expect(run(link)).toBe('');
+    } finally {
+      rmSync(linkParent, { recursive: true, force: true });
     }
   } finally {
     rmSync(out, { recursive: true, force: true });

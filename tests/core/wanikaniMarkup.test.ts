@@ -117,15 +117,20 @@ describe('an svg of the dataset as a drawing of a card', () => {
       '#-x{display:none}',
       '.-x{fill:red}',
       '.a.-b{fill:red}',
+      '.a{ .b{fill:red} }',
       '.a{ #card{display:none} }',
       '.a{ *{display:none} }',
       '.a{ :root{display:none} }',
       '.a{ [id=card]{display:none} }',
+      '.a{ content: "{"; .b{fill:red} }',
       '@media screen { .a{ #card{display:none} } }',
     ];
     for (const css of bad) expect(() => inlineSvg(svg(`<style>${css}</style>`), 'A drawing', 1)).toThrow(/A drawing \(1\)/);
     // An underscore name and a plain rule still pass.
     expect(inlineSvg(svg('<style>#_x{fill:red}</style>'), 'A drawing', 2)).toContain('#wk2-_x{fill:red}');
+    // A brace inside a quoted string is text, not a nested rule.
+    expect(inlineSvg(svg('<style>.a{ content: "{" }</style>'), 'A drawing', 1)).toBe(svg('<style>.wk1-a{ content: "{" }</style>'));
+    expect(inlineSvg(svg(`<style>.a{ content: '}' }</style>`), 'A drawing', 1)).toBe(svg(`<style>.wk1-a{ content: '}' }</style>`));
   });
 
   it('rejects CSS image functions and quoted remote addresses', () => {

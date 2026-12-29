@@ -149,6 +149,22 @@ function checkSvg(svg, what, key, ids) {
 }
 
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** True when a CSS body holds a brace outside quoted strings: a quoted brace is text, not a nested rule. */
+function hasUnquotedBrace(body) {
+  let quote = '';
+  for (let at = 0; at < body.length; at += 1) {
+    const char = body[at];
+    if (quote) {
+      if (char === '\\') at += 1;
+      else if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '{') {
+      return true;
+    }
+  }
+  return false;
+}
 /** A compound selector of a drawing: one or more ids or classes, no tag, universal, attribute or pseudo selector. */
 const COMPOUND = /^(?:[.#][A-Za-z_][\w-]*)+$/;
 /** A selector of a drawing may only name ids and classes joined by combinators. */
@@ -216,7 +232,7 @@ function scopeCss(css, prefix, what, key) {
         // A keyframes body has no selectors; @media holds rules that do.
         out += renameValue(prelude) + '{' + (/^@keyframes\b/.test(trimmed) ? body : rename(body)) + '}';
       } else {
-        if (body.includes('{')) throw fail(what, key, 'nested rules in its style');
+        if (hasUnquotedBrace(body)) throw fail(what, key, 'nested rules in its style');
         out += renameSelector(prelude) + '{' + renameValue(body) + '}';
       }
       at = end + 1;
