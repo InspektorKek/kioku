@@ -1,0 +1,29 @@
+# Switch the daily reminder on: iOS asks for permission, then the time can be chosen.
+appId: app.sveti.kioku
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: unset
+    stopApp: true
+- runFlow: common/start.yaml
+- tapOn:
+    id: tabs.settings
+- tapOn:
+    id: settings.reminder
+    point: 92%,50%
+- tapOn: 'Allow' # system
+- extendedWaitUntil:
+    visible:
+      id: settings.reminderTime
+    timeout: 5000
+- takeScreenshot: settings
+- scrollUntilVisible:
+    element:
+      id: settings.restore
+- tapOn:
+    id: settings.backUp
+- extendedWaitUntil:
+    visible: '.*Kioku-20.*'
+    timeout: 10000
+- takeScreenshot: share

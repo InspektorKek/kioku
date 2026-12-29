@@ -1,0 +1,33 @@
+# The share sheet and the file picker belong to the system: the flow only proves that the file is made.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- openLink: ${DECK_LINK}
+- extendedWaitUntil:
+    visible:
+      id: import.start
+    timeout: 15000
+- tapOn:
+    id: import.start
+- extendedWaitUntil:
+    visible:
+      id: import.close
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: import.study
+    timeout: 30000
+- tapOn:
+    id: import.close
+- tapOn:
+    id: tabs.settings
+- scrollUntilVisible:
+    element:
+      id: settings.backUp
+- takeScreenshot: 1-backup
+- tapOn:
+    id: settings.backUp
+- extendedWaitUntil:
+    visible: 'Kioku-.*'
+    timeout: 20000
+- takeScreenshot: 2-share

@@ -1,0 +1,80 @@
+# Add the kana course, learn the first sign, type its reading, and see the progress.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.course.kana
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-course
+- tapOn:
+    id: deck.study
+- assertVisible:
+    id: study.replay
+- extendedWaitUntil:
+    visible:
+      id: study.gotIt
+    timeout: 10000
+- extendedWaitUntil:
+    visible: 'あ'
+    timeout: 15000 # The first web page after a clean install waits for WebKit to start.
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-lesson
+- tapOn:
+    id: study.gotIt
+- extendedWaitUntil:
+    visible:
+      id: writing.skip
+    timeout: 5000
+- tapOn:
+    id: writing.skip
+- extendedWaitUntil:
+    visible:
+      id: study.typed
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: study.typed
+- inputText: a
+# The keyboard may close after automatic input and move the field; wait, or the tap hits a key.
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: study.typed
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-question
+- tapOn:
+    id: study.showAnswer
+- extendedWaitUntil:
+    visible: 'Correct: a'
+    timeout: 5000
+- tapOn:
+    id: study.next
+- extendedWaitUntil:
+    visible:
+      id: study.gotIt
+    timeout: 5000
+- tapOn:
+    id: study.close
+- extendedWaitUntil:
+    visible:
+      id: deck.progress
+    timeout: 5000
+- assertVisible:
+    id: deck.stage.Apprentice
+    text: '.*1'
+- takeScreenshot: 4-progress
+- tapOn:
+    id: tabs.stats
+- extendedWaitUntil:
+    visible:
+      id: stats.course.Kana
+    timeout: 5000
+- takeScreenshot: 5-stats

@@ -1,0 +1,84 @@
+# Add an own word with a photo from the library and see it with the answer.
+# Uses the photos that every simulator has.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.menu
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: decks.create
+- tapOn:
+    id: deckForm.name
+- inputText: Mine
+- tapOn:
+    id: deckForm.save
+- scrollUntilVisible:
+    element:
+      id: decks.row.Mine
+    centerElement: true
+- tapOn:
+    id: decks.row.Mine
+- scrollUntilVisible:
+    element:
+      id: deck.addCard
+    centerElement: true
+- tapOn:
+    id: deck.addCard
+- tapOn:
+    id: cardForm.word
+- inputText: inu
+- scrollUntilVisible:
+    element:
+      id: cardForm.meaning
+    centerElement: true
+- tapOn:
+    id: cardForm.meaning
+- inputText: dog
+- pressKey: Enter
+- hideKeyboard:
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: cardForm.choosePhoto
+    centerElement: true # Above the keyboard.
+- takeScreenshot: 1-form
+- tapOn:
+    id: cardForm.choosePhoto
+- extendedWaitUntil:
+    visible: 'Collections' # system
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-picker
+- tapOn:
+    point: 17%,40% # system
+- extendedWaitUntil:
+    visible:
+      id: cardForm.photo
+    timeout: 15000
+- takeScreenshot: 3-photo
+- tapOn:
+    id: cardForm.save
+- extendedWaitUntil:
+    visible:
+      id: cardForm.added
+    timeout: 5000
+- takeScreenshot: 5-added
+- tapOn:
+    id: cardForm.close
+- tapOn:
+    id: deck.study
+- extendedWaitUntil:
+    visible: 'inu'
+    timeout: 15000
+- tapOn:
+    id: study.showAnswer
+- extendedWaitUntil:
+    visible: 'dog'
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 4-answer

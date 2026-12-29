@@ -1,0 +1,19 @@
+# A clean app. A development build connects to this project's Metro; a release build has no link.
+appId: app.sveti.kioku
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    when:
+      true: ${METRO_LINK != ''}
+    commands:
+      - openLink: ${METRO_LINK}
+- runFlow:
+    when:
+      visible: 'Open in .*'
+    commands:
+      - tapOn: 'Open' # system
+- extendedWaitUntil:
+    visible:
+      id: tabs.decks
+    timeout: 60000

@@ -1,0 +1,96 @@
+# A word that was seen before asks to write its sign, and the strokes suggest the rating.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: tabs.settings
+- tapOn:
+    id: settings.writeSigns
+    point: 92%,50%
+- tapOn:
+    id: tabs.decks
+# 一, encoded twice as in +native-intent.ts
+- openLink: kioku://add-card?text=%25E4%25B8%2580
+- extendedWaitUntil:
+    visible:
+      id: cardForm.meaning
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: cardForm.meaning
+- inputText: one
+- tapOn:
+    id: cardForm.save
+- extendedWaitUntil:
+    visible:
+      id: cardForm.added
+    timeout: 5000
+- tapOn:
+    id: cardForm.close
+- extendedWaitUntil:
+    visible:
+      id: decks.row.My Words
+    timeout: 5000
+- tapOn:
+    id: decks.row.My Words
+- tapOn:
+    id: deck.study
+# A new word is shown first, not asked.
+- extendedWaitUntil:
+    visible:
+      id: study.card
+    timeout: 10000
+- assertNotVisible:
+    id: writing.pad
+- tapOn:
+    id: study.showAnswer
+- tapOn:
+    id: study.rate.Again
+- extendedWaitUntil:
+    visible:
+      id: writing.prompt
+    timeout: 5000
+# The pad is a web page, which can take a moment.
+- extendedWaitUntil:
+    visible: 'Drawing area'
+    timeout: 20000
+- takeScreenshot: 1-task
+# A stroke from top to bottom is wrong, from left to right it is 一.
+- swipe:
+    start: 50%,45%
+    end: 50%,65%
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 1b-pad
+- swipe:
+    start: 13%,53%
+    end: 85%,53%
+    duration: 600
+- extendedWaitUntil:
+    visible: '1 wrong stroke'
+    timeout: 5000
+- takeScreenshot: 2-verdict
+- tapOn:
+    id: study.rate.Again
+# The next time the word is read, and the time after that it is written again.
+- extendedWaitUntil:
+    visible:
+      id: study.card
+    timeout: 5000
+- assertNotVisible:
+    id: writing.prompt
+- tapOn:
+    id: study.showAnswer
+- tapOn:
+    id: study.rate.Again
+- extendedWaitUntil:
+    visible:
+      id: writing.prompt
+    timeout: 5000
+- tapOn:
+    id: study.showAnswer
+- extendedWaitUntil:
+    visible: 'Not written'
+    timeout: 5000

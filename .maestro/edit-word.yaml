@@ -1,0 +1,87 @@
+# Correct an own word and give it a photo afterwards. Uses the photos that every simulator has.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- openLink: kioku://add-card?text=inu
+- extendedWaitUntil:
+    visible:
+      id: cardForm.meaning
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: cardForm.meaning
+- inputText: dgo
+- tapOn:
+    id: cardForm.save
+- extendedWaitUntil:
+    visible:
+      id: cardForm.added
+    timeout: 5000
+- tapOn:
+    id: cardForm.close
+- extendedWaitUntil:
+    visible:
+      id: decks.row.My Words
+    timeout: 5000
+- tapOn:
+    id: decks.row.My Words
+- tapOn:
+    id: deck.browse
+- extendedWaitUntil:
+    visible: '.*dgo.*'
+    timeout: 5000
+- tapOn:
+    id: cards.row.inu
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-menu
+- tapOn:
+    id: cards.edit
+- extendedWaitUntil:
+    visible:
+      id: cardForm.meaning
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-edit
+- tapOn:
+    id: cardForm.meaning
+- eraseText: 10
+- inputText: dog
+- tapOn:
+    id: cardForm.choosePhoto
+- extendedWaitUntil:
+    visible: 'Collections' # system
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: 17%,40% # system
+- extendedWaitUntil:
+    visible:
+      id: cardForm.photo
+    timeout: 15000
+- tapOn:
+    id: cardForm.save
+- extendedWaitUntil:
+    visible: '.*dog.*'
+    timeout: 5000
+- assertNotVisible: '.*dgo.*'
+# The form opens again with the saved photo.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: cards.row.inu
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: cards.edit
+- extendedWaitUntil:
+    visible:
+      id: cardForm.photo
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-again

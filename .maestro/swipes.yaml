@@ -1,0 +1,115 @@
+# Rate by swiping, put a card off, flag one and practise it.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- runFlow: common/import.yaml
+- tapOn:
+    id: import.study
+- extendedWaitUntil:
+    visible:
+      id: study.showAnswer
+    timeout: 10000
+- assertVisible: '7 left'
+- extendedWaitUntil:
+    visible: '日本'
+    timeout: 15000 # The first web page after a clean install waits for WebKit to start.
+# A swipe before the answer is seen rates nothing.
+- swipe:
+    start: 30%,40%
+    end: 90%,40%
+    duration: 300
+- assertVisible: '7 left'
+- tapOn:
+    id: study.card
+- assertVisible:
+    id: study.rate.Good
+- takeScreenshot: 1-answer
+# Too short: the card comes back.
+- swipe:
+    start: 40%,40%
+    end: 52%,40%
+    duration: 900
+- assertVisible:
+    id: study.rate.Good
+- swipe:
+    start: 30%,40%
+    end: 90%,40%
+    duration: 300
+- extendedWaitUntil:
+    visible:
+      id: study.showAnswer
+    timeout: 5000
+# Undo returns the card that the swipe rated.
+- tapOn:
+    id: study.undo
+- extendedWaitUntil:
+    visible: '日本'
+    timeout: 5000
+- assertVisible: '7 left'
+- tapOn:
+    id: study.flag
+- tapOn:
+    id: study.bury
+- extendedWaitUntil:
+    visible: '6 left'
+    timeout: 5000
+- tapOn:
+    id: study.undo
+- extendedWaitUntil:
+    visible: '7 left'
+    timeout: 5000
+- tapOn:
+    id: study.bury
+- extendedWaitUntil:
+    visible: '6 left'
+    timeout: 5000
+- tapOn:
+    id: study.close
+- scrollUntilVisible:
+    element:
+      id: deck.practice.flagged
+    centerElement: true
+- takeScreenshot: 2-deck
+- tapOn:
+    id: deck.practice.flagged
+- extendedWaitUntil:
+    visible: '1 left'
+    timeout: 5000
+- tapOn:
+    id: study.showAnswer
+- extendedWaitUntil:
+    visible: 'Japan'
+    timeout: 15000 # A new web page starts for each session.
+- assertNotVisible:
+    id: study.rate.Easy
+- takeScreenshot: 3-practice
+# Once more, then done.
+- swipe:
+    start: 70%,40%
+    end: 10%,40%
+    duration: 300
+- extendedWaitUntil:
+    visible:
+      id: study.showAnswer
+    timeout: 5000
+- assertVisible: '1 left'
+- tapOn:
+    id: study.showAnswer
+- tapOn:
+    id: study.rate.Good
+- extendedWaitUntil:
+    visible:
+      id: study.finished
+    timeout: 5000
+- tapOn:
+    id: study.finish
+- scrollUntilVisible:
+    element:
+      id: deck.browse
+    centerElement: true
+- tapOn:
+    id: deck.browse
+- extendedWaitUntil:
+    visible: '.*Tomorrow.*'
+    timeout: 5000
+- takeScreenshot: 4-cards

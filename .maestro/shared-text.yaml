@@ -1,0 +1,29 @@
+# A word handed over by Share fills the card form; the deck is made on first use.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+# 食べる, encoded twice as in +native-intent.ts
+- openLink: kioku://add-card?text=%25E9%25A3%259F%25E3%2581%25B9%25E3%2582%258B
+- extendedWaitUntil:
+    visible:
+      id: cardForm.word
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: cardForm.word
+    text: '食べる'
+- takeScreenshot: 1-shared
+- tapOn:
+    id: cardForm.meaning
+- inputText: to eat
+- tapOn:
+    id: cardForm.save
+- assertVisible: 'Added: 食べる'
+- tapOn:
+    id: cardForm.close
+- extendedWaitUntil:
+    visible:
+      id: decks.row.My Words
+    timeout: 5000
+- takeScreenshot: 2-deck

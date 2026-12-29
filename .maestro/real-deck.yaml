@@ -1,0 +1,33 @@
+# Imports the deck from KIOKU_DECK and answers a few cards. Look at the pictures afterwards.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- runFlow: common/import.yaml
+- tapOn:
+    id: import.study
+- extendedWaitUntil:
+    visible:
+      id: study.showAnswer
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: real-1-front
+- tapOn:
+    id: study.showAnswer
+- tapOn:
+    id: study.rate.Easy
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: real-2-front
+- tapOn:
+    id: study.showAnswer
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: real-2-back
+- tapOn:
+    id: study.rate.Good
+- tapOn:
+    id: study.showAnswer
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: real-3-back

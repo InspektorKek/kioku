@@ -1,0 +1,19 @@
+# Opens a deck the way another app would, and confirms the import.
+appId: app.sveti.kioku
+---
+- openLink: ${DECK_LINK}
+- runFlow:
+    when:
+      visible: 'Open in .*'
+    commands:
+      - tapOn: 'Open' # system
+- extendedWaitUntil:
+    visible:
+      id: import.start
+    timeout: 60000
+- tapOn:
+    id: import.start
+- extendedWaitUntil:
+    visible:
+      id: import.summary
+    timeout: 180000

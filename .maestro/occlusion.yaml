@@ -1,0 +1,67 @@
+# A deck from Anki with masks over a picture, tags and a flag: the masks cover, reveal and toggle, and a tag filters the cards.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- openLink: ${OCCLUSION_LINK}
+- runFlow:
+    when:
+      visible: 'Open in .*'
+    commands:
+      - tapOn: 'Open' # system
+- extendedWaitUntil:
+    visible:
+      id: import.start
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: import.start
+- extendedWaitUntil:
+    visible:
+      id: import.study
+    timeout: 20000
+- tapOn:
+    id: import.study
+- extendedWaitUntil:
+    visible: 'Hide all'
+    timeout: 20000 # The first web page after a clean install waits for WebKit to start.
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-question
+- tapOn:
+    id: study.showAnswer
+- extendedWaitUntil:
+    visible: 'The colours'
+    timeout: 5000
+- takeScreenshot: 2-answer
+- tapOn: 'Toggle Masks' # system: part of the deck's card
+- waitForAnimationToEnd:
+    timeout: 1000
+- takeScreenshot: 3-toggled
+- tapOn:
+    id: study.close
+- extendedWaitUntil:
+    visible:
+      id: deck.browse
+    timeout: 5000
+- tapOn:
+    id: deck.browse
+- extendedWaitUntil:
+    visible:
+      id: cards.tag
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 4-cards
+- tapOn:
+    id: cards.tag
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 5-tags
+- tapOn:
+    id: cards.tag.animal
+- extendedWaitUntil:
+    notVisible: '.*Hide all.*'
+    timeout: 5000
+- assertVisible: '.*犬.*'
+- takeScreenshot: 6-filtered

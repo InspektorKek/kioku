@@ -1,0 +1,21 @@
+# A simulator has no iCloud account: the switch must explain itself and go back.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: tabs.settings
+- scrollUntilVisible:
+    element:
+      id: settings.sync
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: settings.sync
+    point: 92%,50%
+- extendedWaitUntil:
+    visible: 'iCloud Is Off'
+    timeout: 15000
+- tapOn: 'OK' # system
+- assertNotVisible:
+    id: settings.syncNow
+- takeScreenshot: 1-off

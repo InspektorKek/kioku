@@ -1,0 +1,56 @@
+# Takes a picture of every main screen for a design review. Run with KIOKU_LOOK=dark and large too.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- openLink: ${DECK_LINK}
+- extendedWaitUntil:
+    visible:
+      id: import.start
+    timeout: 15000
+- takeScreenshot: 1-import
+- tapOn:
+    id: import.start
+- extendedWaitUntil:
+    visible:
+      id: import.study
+    timeout: 30000
+- tapOn:
+    id: import.study
+- extendedWaitUntil:
+    visible: '日本'
+    timeout: 8000
+# The text is in the element tree before WebKit draws it.
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-question
+- tapOn:
+    id: study.showAnswer
+- extendedWaitUntil:
+    visible: 'Japan'
+    timeout: 5000
+- takeScreenshot: 3-answer
+- tapOn:
+    id: study.close
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 4-deck
+- tapOn:
+    id: BackButton
+- extendedWaitUntil:
+    visible:
+      id: decks.today
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 5-decks
+- tapOn:
+    id: tabs.settings
+- extendedWaitUntil:
+    visible:
+      id: settings.autoplay
+    timeout: 5000
+- takeScreenshot: 6-settings

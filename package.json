@@ -1,0 +1,75 @@
+{
+  "name": "kioku",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@expo/ui": "~59.0.6",
+    "expo": "^59.0.7",
+    "expo-asset": "~59.0.2",
+    "expo-audio": "~59.0.4",
+    "expo-constants": "~59.0.1",
+    "expo-dev-client": "~59.0.4",
+    "expo-document-picker": "~59.0.0",
+    "expo-file-system": "~59.0.3",
+    "expo-font": "~59.0.1",
+    "expo-haptics": "~59.0.0",
+    "expo-image-manipulator": "~59.0.0",
+    "expo-image-picker": "~59.0.1",
+    "expo-linking": "~59.0.1",
+    "expo-notifications": "~59.0.3",
+    "expo-router": "~59.0.7",
+    "expo-sharing": "~59.0.4",
+    "expo-speech": "~59.0.0",
+    "expo-splash-screen": "~59.0.5",
+    "expo-sqlite": "~59.0.3",
+    "fflate": "^0.8.4",
+    "fzstd": "^0.1.1",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-webview": "17.1.0",
+    "ts-fsrs": "^6.0.1",
+    "wanakana": "^5.3.1"
+  },
+  "devDependencies": {
+    "@types/jest": "30.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "~19.3.0",
+    "babel-jest": "~30.5.2",
+    "babel-preset-expo": "~59.0.6",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~59.0.0",
+    "jest": "~30.5.2",
+    "patch-package": "^8.0.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "postinstall": "patch-package",
+    "start": "expo start --dev-client --port 8097",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "jest",
+    "verify": "scripts/verify.sh",
+    "build:ios": "scripts/build-ios.sh",
+    "e2e": "scripts/e2e.sh",
+    "release:ios": "bash scripts/release-ios.sh",
+    "asc": "bash scripts/asc.sh"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-worklets"
+      ]
+    }
+  },
+  "overrides": {
+    "react-dom": "19.3.0"
+  }
+}

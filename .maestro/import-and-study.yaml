@@ -1,0 +1,59 @@
+# The main promise: import a deck and study it at once.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- assertVisible:
+    id: decks.empty.import
+- runFlow: common/import.yaml
+- assertVisible: '7 cards added.*'
+- tapOn:
+    id: import.study
+- extendedWaitUntil:
+    visible:
+      id: study.showAnswer
+    timeout: 10000
+- assertVisible: '7 left'
+- extendedWaitUntil:
+    visible: '日本'
+    timeout: 15000 # The first web page after a clean install waits for WebKit to start.
+- takeScreenshot: study-front
+- tapOn:
+    id: study.showAnswer
+- assertVisible:
+    id: study.rate.Again
+- takeScreenshot: study-back
+- tapOn:
+    id: study.rate.Easy
+- extendedWaitUntil:
+    visible: '6 left'
+    timeout: 5000
+# Undo brings the same card back.
+- tapOn:
+    id: study.undo
+- extendedWaitUntil:
+    visible: '7 left'
+    timeout: 5000
+# Finish the deck.
+- repeat:
+    while:
+      notVisible:
+        id: study.finish
+    times: 8
+    commands:
+      - tapOn:
+          id: study.showAnswer
+      - tapOn:
+          id: study.rate.Easy
+      - waitForAnimationToEnd:
+          timeout: 1500
+- tapOn:
+    id: study.finish
+- extendedWaitUntil:
+    visible:
+      id: deck.done
+    timeout: 5000
+- tapOn:
+    id: tabs.stats
+- assertVisible:
+    id: stats.reviews
+- takeScreenshot: stats

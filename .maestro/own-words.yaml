@@ -1,0 +1,64 @@
+# Create a deck, add a word, rename and delete the deck.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.menu
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: decks.create
+- tapOn:
+    id: deckForm.name
+- inputText: Mine
+- tapOn:
+    id: deckForm.save
+- tapOn:
+    id: decks.row.Mine
+- tapOn:
+    id: deck.addCard
+- tapOn:
+    id: cardForm.word
+- inputText: inu
+- tapOn:
+    id: cardForm.meaning
+- inputText: dog
+- tapOn:
+    id: cardForm.save
+- assertVisible:
+    id: cardForm.added
+- tapOn:
+    id: cardForm.close
+- assertVisible:
+    id: deck.study
+- takeScreenshot: deck
+- tapOn:
+    id: deck.browse
+- assertVisible:
+    id: cards.row.inu
+- tapOn:
+    id: cards.row.inu
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: cards.suspend
+- assertVisible: '.*Suspended.*'
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: BackButton
+- tapOn:
+    id: deck.menu
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: deck.remove
+- tapOn: 'Delete' # system
+- extendedWaitUntil:
+    visible:
+      id: decks.empty.import
+    timeout: 5000

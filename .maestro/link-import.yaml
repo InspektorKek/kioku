@@ -1,0 +1,61 @@
+# Needs the network: downloads a deck from GitHub (about 110 MB) and asks for a newer version.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.menu
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: decks.importLink
+- extendedWaitUntil:
+    visible:
+      id: importLink.address
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: importLink.address
+- inputText: 'kaishi'
+- tapOn:
+    id: importLink.download
+- assertVisible:
+    id: importLink.error
+- takeScreenshot: 1-link
+- tapOn:
+    id: importLink.address
+- eraseText
+- inputText: 'github.com/donkuri/Kaishi'
+- tapOn:
+    id: importLink.download
+- extendedWaitUntil:
+    visible:
+      id: import.progress
+    timeout: 10000
+- takeScreenshot: 2-download
+- extendedWaitUntil:
+    visible:
+      id: import.start
+    timeout: 420000
+- tapOn:
+    id: import.start
+- extendedWaitUntil:
+    visible:
+      id: import.study
+    timeout: 120000
+- tapOn:
+    id: import.study
+- tapOn:
+    id: study.close
+- tapOn:
+    id: deck.menu
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: deck.update
+- extendedWaitUntil:
+    visible: 'Up to Date'
+    timeout: 15000
+- takeScreenshot: 3-up-to-date

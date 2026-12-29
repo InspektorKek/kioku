@@ -1,0 +1,51 @@
+# The Return key leads through the fields of a new card and adds it; a deck is renamed from its present name.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.menu
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: decks.create
+- extendedWaitUntil:
+    visible:
+      id: deckForm.name
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- inputText: Mine
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: decks.row.Mine
+    timeout: 5000
+- tapOn:
+    id: decks.row.Mine
+- tapOn:
+    id: deck.addCard
+- extendedWaitUntil:
+    visible:
+      id: cardForm.word
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-word
+- inputText: inu
+- pressKey: Enter
+- inputText: inu
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 1000
+- takeScreenshot: 2-meaning
+- inputText: dog
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 1000
+- takeScreenshot: 3-sentence
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: cardForm.added
+    timeout: 5000
+- takeScreenshot: 4-added

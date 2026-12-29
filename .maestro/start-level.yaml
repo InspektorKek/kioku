@@ -1,0 +1,49 @@
+# Choose a level that is not open yet and start it at once.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.course.kana
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
+- scrollUntilVisible:
+    element:
+      id: decks.row.Kana::Hiragana 3
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-levels
+- tapOn:
+    id: decks.row.Kana::Hiragana 3
+- extendedWaitUntil:
+    visible:
+      id: deck.startLevel
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-level
+- tapOn:
+    id: deck.startLevel
+- extendedWaitUntil:
+    visible: 'な'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 3-lesson
+- tapOn:
+    id: study.gotIt
+- extendedWaitUntil:
+    visible:
+      id: writing.skip
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: study.close
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 5000

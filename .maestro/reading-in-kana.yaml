@@ -1,0 +1,54 @@
+# Romaji becomes kana while it is typed, and only the reading counts.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: tabs.settings
+- tapOn:
+    id: settings.typeAnswers
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: settings.typeAnswers.reading
+- assertVisible: '.*Reading in Kana.*'
+- takeScreenshot: 1-settings
+- tapOn:
+    id: tabs.decks
+- runFlow: common/import.yaml
+- tapOn:
+    id: import.study
+- extendedWaitUntil:
+    visible:
+      id: study.typed
+    timeout: 10000
+- tapOn:
+    id: study.typed
+- inputText: niho
+- assertVisible:
+    id: study.typed
+    text: 'にほ'
+- inputText: n
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-typing
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Correct: にほん'
+    timeout: 5000
+- takeScreenshot: 3-correct
+- tapOn:
+    id: study.rate.Good
+- extendedWaitUntil:
+    visible:
+      id: study.typed
+    timeout: 5000
+# The meaning of the next card (water) is not its reading.
+- tapOn:
+    id: study.typed
+- inputText: water
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'You typed: .*'
+    timeout: 5000
+- takeScreenshot: 4-wrong

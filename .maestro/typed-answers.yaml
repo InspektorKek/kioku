@@ -1,0 +1,52 @@
+# Type an answer in romaji, see the verdict, and rate the card.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: tabs.settings
+- tapOn:
+    id: settings.typeAnswers
+# iOS drops a tap while its menu is still moving.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: settings.typeAnswers.any
+- tapOn:
+    id: tabs.decks
+- runFlow: common/import.yaml
+- tapOn:
+    id: import.study
+- extendedWaitUntil:
+    visible:
+      id: study.typed
+    timeout: 10000
+- tapOn:
+    id: study.typed
+- inputText: nihon
+# While the keyboard still moves, the tap lands on one of its keys.
+- waitForAnimationToEnd:
+    timeout: 3000
+# The simulator hides the keyboard after automatic input; a person taps Check with it open.
+- tapOn:
+    id: study.typed
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: typing
+- tapOn:
+    id: study.showAnswer
+- extendedWaitUntil:
+    visible:
+      id: study.verdict
+    timeout: 5000
+- assertVisible: 'Correct: nihon'
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: verdict
+- tapOn:
+    id: study.rate.Good
+- extendedWaitUntil:
+    visible:
+      id: study.typed
+    timeout: 5000
+- assertNotVisible:
+    id: study.verdict

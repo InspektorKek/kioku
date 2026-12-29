@@ -1,0 +1,62 @@
+# Open the stroke order of あ from its lesson, watch it, trace the first stroke. Then the lesson asks to write it.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.course.kana
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: deck.study
+- extendedWaitUntil:
+    visible:
+      id: study.gotIt
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 0-lesson
+- tapOn:
+    id: study.strokes
+- extendedWaitUntil:
+    visible: 'Watch the order: 3 strokes.'
+    timeout: 5000
+- extendedWaitUntil:
+    visible: 'Trace the strokes in order.'
+    timeout: 20000
+- takeScreenshot: 1-trace
+# The first stroke goes from left to right, a third from the top.
+- swipe:
+    start: 30%,43%
+    end: 68%,41%
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 2-first-stroke
+- tapOn:
+    id: writing.show
+- assertVisible: 'Watch the order: 3 strokes.'
+- tapOn:
+    id: writing.close
+- assertVisible:
+    id: study.gotIt
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn:
+    id: study.gotIt
+- extendedWaitUntil:
+    visible: 'Trace the strokes in order.'
+    timeout: 20000
+- takeScreenshot: 3-lesson-write
+- tapOn:
+    id: writing.show
+- assertVisible: 'Watch the order: 3 strokes.'
+- tapOn:
+    id: writing.skip
+- extendedWaitUntil:
+    visible:
+      id: study.typed
+    timeout: 5000
