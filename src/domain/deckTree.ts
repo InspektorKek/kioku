@@ -77,6 +77,12 @@ export function findDeck(nodes: readonly DeckNode[], id: number): DeckNode | und
   return undefined;
 }
 
+/** The top-level deck to go on with: the one studied last, or else the one with the most cards for today. */
+export function deckToContinue(tree: readonly DeckNode[], lastStudied: number | null): DeckNode | undefined {
+  const waiting = tree.filter((deck) => dueToday(deck) > 0).sort((a, b) => dueToday(b) - dueToday(a));
+  return waiting.find((deck) => lastStudied !== null && deck.scopeIds.includes(lastStudied)) ?? waiting[0];
+}
+
 export function sumCounts(items: readonly CardCounts[]): CardCounts {
   return items.reduce<CardCounts>(
     (sum, item) => ({

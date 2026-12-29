@@ -1,0 +1,19 @@
+# The widget's link opens the cards at once, and a second tap does not open them twice.
+appId: app.sveti.kioku
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: decks.course.kana
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 10000
+- runFlow: common/continue.yaml
+- runFlow: common/continue.yaml
+- tapOn:
+    id: study.close
+- extendedWaitUntil:
+    visible:
+      id: deck.study
+    timeout: 5000
+- takeScreenshot: 1-closed

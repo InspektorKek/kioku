@@ -47,6 +47,7 @@ function App({ services }: { services: Services }) {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="study/[id]" options={{ presentation: 'fullScreenModal', title: '' }} />
+          <Stack.Screen name="continue" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'none' }} />
           <Stack.Screen name="import" options={{ presentation: 'modal', title: 'Import Deck' }} />
           <Stack.Screen name="import-link" options={{ presentation: 'modal', title: 'Import from Link' }} />
           <Stack.Screen name="deck-form" options={{ presentation: 'modal' }} />

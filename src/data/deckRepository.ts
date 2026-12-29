@@ -14,6 +14,8 @@ export class DeckNameTakenError extends Error {
 
 export interface DeckRepository {
   tree(now: Millis): Promise<DeckNode[]>;
+  /** The deck of the newest review. */
+  lastStudied(): Promise<number | null>;
   create(name: string): Promise<number>;
   /** The id of the deck with this name; creates it if it is missing. */
   ensure(name: string): Promise<number>;
@@ -38,6 +40,13 @@ export function createDeckRepository(db: Database): DeckRepository {
         introducedByRoot.set(root, (introducedByRoot.get(root) ?? 0) + count);
       }
       return buildDeckTree(rows, introducedByRoot);
+    },
+
+    async lastStudied() {
+      const row = await db.first<{ id: number }>(
+        'SELECT c.deck_id AS id FROM reviews r JOIN cards c ON c.id = r.card_id ORDER BY r.reviewed_at DESC LIMIT 1',
+      );
+      return row?.id ?? null;
     },
 
     create: (name) =>

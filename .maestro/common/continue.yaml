@@ -1,0 +1,13 @@
+# What a tap on the widget does.
+appId: app.sveti.kioku
+---
+- openLink: kioku://continue
+- runFlow:
+    when:
+      visible: 'Open in .*'
+    commands:
+      - tapOn: 'Open' # system
+- extendedWaitUntil:
+    visible:
+      id: study.gotIt
+    timeout: 15000

@@ -13,7 +13,7 @@ module.exports = (config) =>
     fs.cpSync(path.join(projectRoot, SOURCES), path.join(platformProjectRoot, TARGET), { recursive: true });
     if (project.pbxTargetByName(TARGET)) return mod;
 
-    const files = ['DueWidget.swift', 'DueWidget-Info.plist', 'DueWidget.entitlements'];
+    const files = fs.readdirSync(path.join(projectRoot, SOURCES));
     const group = project.addPbxGroup(files, TARGET, TARGET);
     project.addToPbxGroup(group.uuid, project.getFirstProject().firstProject.mainGroup);
 
@@ -22,7 +22,7 @@ module.exports = (config) =>
     objects.PBXTargetDependency ??= {};
     objects.PBXContainerItemProxy ??= {};
     const target = project.addTarget(TARGET, 'app_extension', TARGET, `${mod.ios.bundleIdentifier}.widget`);
-    project.addBuildPhase(['DueWidget.swift'], 'PBXSourcesBuildPhase', 'Sources', target.uuid);
+    project.addBuildPhase(files.filter((file) => file.endsWith('.swift')), 'PBXSourcesBuildPhase', 'Sources', target.uuid);
     project.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', target.uuid);
     project.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', target.uuid);
 

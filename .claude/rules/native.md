@@ -12,6 +12,7 @@ paths:
 - Install with `npx expo install <name>` to get the version this SDK expects.
 - `patches/react-native-webview*` only adds a missing `Package.swift`. Delete it once upstream ships one.
 - Batch native changes, then build once.
+- The widget (`targets/due-widget`): look at every mood with `scripts/widget-preview.sh` in seconds, build once at the end. A new Swift file needs `rm -rf ios` before the build, or the project does not list it.
 
 ## Build traps already met
 - `-sdk iphonesimulator` breaks Swift macros ("Unable to resolve module dependency: SwiftSyntax"). Use `-destination` only.
