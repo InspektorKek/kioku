@@ -1,5 +1,5 @@
 import { withDrawing } from '@/courses/kanjiPictures';
-import { createDrawings, type DrawingCache } from '@/services/drawings';
+import { createDrawings, drawingUrl, type DrawingCache } from '@/services/drawings';
 
 function site(answer: (url: string) => Promise<void>) {
   const files = new Map<string, string>();
@@ -25,7 +25,11 @@ it('loads a drawing once and then has it offline', async () => {
 
 it('never holds a card back: without a connection, or with a slow one, there is no drawing', async () => {
   const offline = site(() => Promise.reject(new Error('offline')));
-  expect(await createDrawings(offline.cache).of('休')).toBeNull();
+  const offlineDrawings = createDrawings(offline.cache);
+  expect(await offlineDrawings.of('休')).toBeNull();
+  // An offline failure is not a missing picture: the next card asks again.
+  expect(await offlineDrawings.of('休')).toBeNull();
+  expect(offline.asked).toEqual([drawingUrl('休'), drawingUrl('休')]);
   let finishFirst = () => {};
   let calls = 0;
   const slow = createDrawings(site(() => new Promise<void>((resolve) => { if (calls++ === 0) finishFirst = resolve; })).cache, 10);
@@ -47,6 +51,20 @@ it('does not ask again for a drawing that is not there', async () => {
   expect(await drawings.of('休')).toBeNull();
   expect(missing.asked).toEqual(['https://www.sonnakanji.com/art/4f11.webp']);
 });
+
+it('forgets the oldest missing sign instead of all of them at once', async () => {
+  const missing = site(() => Promise.reject(new Error('404')));
+  const drawings = createDrawings(missing.cache);
+  const sign = (i: number) => String.fromCodePoint(0x4e00 + i);
+  for (let i = 0; i < 1001; i++) await drawings.of(sign(i));
+  missing.asked.length = 0;
+  // The first sign was evicted and is asked again; the second and third stay remembered until a new miss replaces them.
+  await drawings.of(sign(0));
+  await drawings.of(sign(2));
+  expect(missing.asked).toEqual([drawingUrl(sign(0))]);
+  await drawings.of(sign(1));
+  expect(missing.asked).toEqual([drawingUrl(sign(0)), drawingUrl(sign(1))]);
+}, 30_000);
 
 it('names the source next to the drawing', () => {
   expect(withDrawing('<p></p><div class="story">x</div>', 'data:x')).toMatch(/<img [^>]*data:x">.*sonnakanji\.com.*<div class="story">x/);

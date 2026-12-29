@@ -189,6 +189,21 @@ it('keeps every svg of the course safe and every style name of a drawing to itse
   const animated = Object.keys(mnemonics).filter((key) => /@keyframes/.test(mnemonics[key][1])).sort();
   expect(animated).toEqual(['39', '4', '8821']);
   for (const key of animated) expect(mnemonics[key][1]).toMatch(new RegExp(`animation: [^;]*wk${key}-[a-z-]+;`));
+  // The 18 sign drawings are scoped the same way: every id and class carries its subject id, and every url(#…) points at it.
+  const signs = notesOf('Kioku WaniKani Radical').filter((note) => note.fields[0].startsWith('<svg'));
+  expect(signs).toHaveLength(18);
+  for (const note of signs) {
+    const key = note.guid.replace(/^kioku-wanikani-/, '');
+    const svg = note.fields[0];
+    const prefix = `wk${key}-`;
+    const names = [
+      ...[...svg.matchAll(/\bid=(["'])([^"']+)\1/g)].map((match) => match[2]),
+      ...[...svg.matchAll(/\bclass=(["'])([^"']*)\1/g)].flatMap((match) => match[2].split(/\s+/).filter(Boolean)),
+      ...[...svg.matchAll(/@keyframes\s+([\w-]+)/g)].map((match) => match[1]),
+    ];
+    expect([key, names.length > 0, names.filter((name) => !name.startsWith(prefix))]).toEqual([key, true, []]);
+    for (const ref of svg.matchAll(/(?:url\(["']?#)([^)"']+)/g)) expect([key, ref[1].startsWith(prefix)]).toEqual([key, true]);
+  }
 });
 
 it('installs with level 1 open and unlocks level 2 at 90%', async () => {
@@ -233,11 +248,45 @@ it('accepts every meaning and reading it teaches when it is typed', () => {
         checked++;
         if (!isAccepted(piece, accepted)) wrong.push(`${notetype.name} ${note.fields[0]} ${template.name} ${JSON.stringify(piece)} => ${JSON.stringify(accepted)}`);
       }
+      // The back of the card shows the primary answers joined with '; '; typing that text as shown counts too.
+      const displayed = note.fields[notetype.fields.indexOf(`${typed} to learn`)];
+      if (displayed) {
+        checked++;
+        if (!isAccepted(displayed, accepted)) wrong.push(`${notetype.name} ${note.fields[0]} ${template.name} shown ${JSON.stringify(displayed)} => ${JSON.stringify(accepted)}`);
+      }
       if (isAccepted('zzz', accepted)) wrong.push(`${notetype.name} ${note.fields[0]} ${template.name} accepts zzz`);
     }
   }
   expect([wrong.slice(0, 10), checked]).toEqual([[], checked]);
   expect(checked).toBeGreaterThan(25_000);
+});
+
+it('accepts the primary Meaning to learn and Reading to learn text exactly as the card shows it', () => {
+  const shown: [string, string, string][] = [
+    ['～台', 'Meaning', 'counter for vehicles; machines'],
+    ['そば', 'Meaning', 'near, close, beside'],
+    ['そう; そうです', 'Meaning', 'yes; appears, to be the case'],
+    ['かける', 'Meaning', 'to dial/call (e.g., phone)'],
+    ['いらっしゃる', 'Meaning', 'honorific expression for いく, くる, and いる'],
+    ['そうして; そして', 'Meaning', 'and; like that'],
+    ['それから', 'Meaning', 'and then; after that'],
+    ['それでは', 'Meaning', 'in that situation; well then...'],
+    ['つまらない', 'Meaning', 'boring, dull'],
+    ['～だけ', 'Meaning', 'only ~; just ~; as ~'],
+    ['ガソリンスタンド', 'Meaning', 'gas station; service station'],
+    ['～(に) ついて', 'Meaning', 'about; concerning'],
+    ['真中', 'Meaning', 'middle; center'],
+    ['けれど; けれども', 'Meaning', 'but; although'],
+    ['もうすぐ', 'Meaning', 'very soon; in a few moments; in a few days'],
+  ];
+  for (const [word, asked, text] of shown) {
+    const note = notes.find((candidate) => candidate.fields[0] === word && typeOf(candidate.notetypeId).name.startsWith('Kioku WaniKani') && !typeOf(candidate.notetypeId).name.includes('Kanji') && !typeOf(candidate.notetypeId).name.includes('Radical'))!;
+    const notetype = typeOf(note.notetypeId);
+    const ord = notetype.templates.findIndex((template) => template.name === asked);
+    expect([word, note.fields[notetype.fields.indexOf(`${asked} to learn`)]]).toEqual([word, text]);
+    expect([word, renderCard(notetype, note.fields, ord).back.html.includes(text)]).toEqual([word, true]);
+    expect([word, isAccepted(text, acceptedAnswers(notetype, note.fields, ord))]).toEqual([word, true]);
+  }
 });
 
 it('speaks the primary reading of a reading card, and keeps a meaning card silent', () => {

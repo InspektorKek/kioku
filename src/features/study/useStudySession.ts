@@ -18,7 +18,6 @@ import { endOfStudyDay } from '@/domain/studyDay';
 import { CardState, Rating } from '@/domain/types';
 import { ratingFor, type WritingScore } from '@/domain/writingScore';
 import { useServices } from '@/services';
-import { mnemonicOf } from '@/services/courseData';
 import { useSingleFlight } from '@/ui/useSingleFlight';
 
 type Preview = ReturnType<ReturnType<typeof createScheduler>['preview']>;
@@ -113,7 +112,7 @@ interface Undo {
 }
 
 export function useStudySession(deckId: number, { beyondLimit, practice }: Options) {
-  const { decks, study, settings, drawings } = useServices();
+  const { decks, study, settings, drawings, courseData } = useServices();
   const [session, setSession] = useState<Session>();
   const [revealed, setRevealed] = useState(false);
   const [step, setStep] = useState<LessonStep>('meet');
@@ -152,7 +151,7 @@ export function useStudySession(deckId: number, { beyondLimit, practice }: Optio
       const card = await next();
       // The drawing of a kanji may take a moment; the illustration of a radical is part of the app.
       const drawing = card && showsDrawing(card) ? await drawings.of(card.fields[0]) : null;
-      const mnemonic = card && showsMnemonic(card) ? await mnemonicOf(mnemonicKey(card)).catch(() => null) : null;
+      const mnemonic = card && showsMnemonic(card) ? await courseData.mnemonicOf(mnemonicKey(card)).catch(() => null) : null;
       const rendered = card && render(card, drawing, mnemonic ?? null);
       const scheduler = createScheduler(options.desiredRetention);
       // A deck that has a field to type asks for it whatever the setting says, as Anki does.
@@ -190,7 +189,7 @@ export function useStudySession(deckId: number, { beyondLimit, practice }: Optio
       setStep('meet');
       steppedAt.current = Date.now();
     },
-    [decks, study, settings, drawings, deckId, beyondLimit, practice],
+    [decks, study, settings, drawings, courseData, deckId, beyondLimit, practice],
   );
 
   useEffect(() => {

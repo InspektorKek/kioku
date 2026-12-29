@@ -34,8 +34,11 @@ export function acceptedAnswers(notetype: Notetype, values: readonly string[], o
     if (shown.has(name) && name !== typed) return reading === value ? [] : splitAnswers(reading);
     return [writtenOnly(value), reading].flatMap(splitAnswers);
   });
+  // A course may show its primary answers joined on the card's back ("counter for vehicles; machines").
+  // Typing that text exactly as it is shown counts, even where the display joins several answers.
+  const together = typed ? notetype.fields.flatMap((name, i) => (name === `${typed} to learn` ? [plainText(values[i] ?? '')] : [])) : [];
   // A deck often repeats the word of the question in another field.
-  return unique(typed ? answers : answers.filter((answer) => !question.has(answer)));
+  return unique(typed ? [...answers, ...together] : answers.filter((answer) => !question.has(answer)));
 }
 
 const ONLY_KANA = /^[\u3040-\u30ff\s~〜～.]+$/;

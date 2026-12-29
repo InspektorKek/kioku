@@ -18,6 +18,8 @@ const PATIENCE = 2500;
 /** A drawing that is not there is not asked for again for this long: many kanji of the WaniKani course have none. */
 const MISS = 10 * 60_000;
 const MISSES = 1000;
+/** Only a picture that the site says does not exist (HTTP 404) is remembered; offline and slow are tried again. */
+const isMissing = (error: unknown) => /\b404\b/.test(String((error as { message?: string } | null)?.message ?? error));
 
 export function createDrawings(cache: DrawingCache, patience = PATIENCE) {
   const running = new Map<string, Promise<string | null>>();
@@ -30,8 +32,14 @@ export function createDrawings(cache: DrawingCache, patience = PATIENCE) {
     try {
       await cache.download(drawingUrl(sign), name);
     } catch (error) {
-      if (missing.size >= MISSES) missing.clear();
-      missing.set(sign, Date.now() + MISS);
+      if (isMissing(error)) {
+        // Evict the oldest sign only; clearing all would forget the other missing drawings too.
+        if (missing.size >= MISSES) {
+          const oldest = missing.keys().next().value;
+          if (oldest !== undefined) missing.delete(oldest);
+        }
+        missing.set(sign, Date.now() + MISS);
+      }
       throw error;
     }
     missing.delete(sign);

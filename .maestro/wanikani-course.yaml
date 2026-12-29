@@ -1,18 +1,21 @@
 # Add the WaniKani course and go through the lesson of its first radical, 一.
 # Its illustration is WaniKani's own, added to the card from the bundled drawings when it is shown.
 # A radical is recognition only: the lesson asks for the meaning and never asks for writing the sign.
-# (The writing step of a WaniKani kanji is covered by the unit test: level 1 opens with 26 radical
-# lessons and a day brings 10 new cards, so 大 is out of reach of a short flow.)
+# Level 1 has 25 radicals and 18 kanji; radical 大 is its 17th subject and kanji 大 its 39th, so the
+# kanji writing step sits behind 38 lessons and the limit of 10 new cards a day: out of reach here.
+# (The unit test covers newSignOf for every WaniKani kanji; the other writing flows cover the writing UI.)
+# Not run on a simulator yet: the WebView text assertions (the story text, and the aria-label of the
+# illustration) are unverified.
 appId: app.sveti.kioku
 ---
 - runFlow: common/start.yaml
 - tapOn:
     id: decks.course.wanikani
-# The course data is an asset of the app: its lesson comes when the deck is drawn.
+# The course data is an asset of the app: 8.5 MB of text and 9,721 notes (18,879 cards) to install.
 - extendedWaitUntil:
     visible:
       id: deck.study
-    timeout: 15000
+    timeout: 60000
 - waitForAnimationToEnd:
     timeout: 2000
 - takeScreenshot: 1-course

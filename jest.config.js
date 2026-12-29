@@ -8,7 +8,7 @@ module.exports = {
       // The build scripts are ES modules (.mjs), shared with the tests.
       transform: { '\\.[cm]?[jt]sx?$': ['babel-jest', { presets: ['babel-preset-expo'] }] },
       transformIgnorePatterns: ['/node_modules/(?!(ts-fsrs|fzstd|fflate)/)'],
-      moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+      moduleNameMapper: { '^@/assets/(.*)$': '<rootDir>/assets/$1', '^@/(.*)$': '<rootDir>/src/$1' },
     },
   ],
 };

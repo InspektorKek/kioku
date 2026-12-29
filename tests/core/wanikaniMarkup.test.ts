@@ -33,6 +33,8 @@ describe('WaniKani text as card HTML', () => {
     expect(convert('&lt;3')).toBe('&lt;3');
     // A quote or an apostrophe needs no entity in the text of a card.
     expect(convert('&quot;dry&quot; and &#39;thing&#39;')).toBe(`"dry" and 'thing'`);
+    // Only those five entities are decoded: any other entity is not in the dataset and shows literally.
+    expect(convert('&nbsp;&mdash;')).toBe('&amp;nbsp;&amp;mdash;');
     // A raw & of the dataset is escaped, not taken for an entity: 乾かす is drying this %&$# thing.
     expect(convert('drying this %&$# thing')).toBe('drying this %&amp;$# thing');
     expect(convert('乾かす')).toBe('乾かす');
@@ -54,10 +56,33 @@ describe('an svg of the dataset as a drawing of a card', () => {
       '<a href="https://example.com">x</a>',
       '<path onload="alert(1)" d="M0 0"/>',
       '<path fill="javascript:alert(1)" d="M0 0"/>',
+      // A slash before an attribute is a separator to the HTML inline-SVG tokenizer: this is an onclick.
+      '<rect/onclick="alert(1)"/>',
+      // Character references spell the scheme and the tag in a way a pattern match never sees.
+      '<a/href="&#106;avascript:alert(1)">x</a>',
+      '<use href="&#x6a;avascript:alert(1)"/>',
+      '<style>@import url(https://evil.example/x.css)</style>',
+      '<path style="fill:url(https://evil.example/x.svg)"/>',
+      '<path id="x&#106;" d="M0 0"/>',
     ];
     for (const body of unsafe) expect(() => inlineSvg(svg(body), 'A drawing', 1)).toThrow(/A drawing \(1\)/);
     expect(() => inlineSvg('<div>x</div>', 'A drawing', 1)).toThrow(/not one svg/);
     expect(() => inlineSvg(svg('<path d="M0 0"/>') + '<svg></svg>', 'A drawing', 1)).toThrow(/not one svg/);
+  });
+
+  it('scopes only selectors: colours, strings, url(...) and id names stay as they are', () => {
+    const raw = svg(
+      '<defs><clipPath id="x"><path d="M0 0"/></clipPath></defs>' +
+        '<style>.a { content: ".b"; fill: #fff; } #fff { fill: #fff; } #x { fill: #231f20; }</style>' +
+        '<g id="fff" class="a"><path d="M0 0" style="clip-path:url(#x)"/></g>',
+    );
+    const out = inlineSvg(raw, 'A drawing', 4);
+    // Even with an id named fff, a hex colour stays a colour: only the selector is renamed.
+    expect(out).toContain('.wk4-a { content: ".b"; fill: #fff; }');
+    expect(out).toContain('#wk4-fff { fill: #fff; }');
+    expect(out).toContain('#wk4-x { fill: #231f20; }');
+    expect(out).toContain('id="wk4-fff" class="wk4-a"');
+    expect(out).toContain('style="clip-path:url(#wk4-x)"');
   });
 
   it('renames every id, class and animation to the subject it belongs to', () => {
